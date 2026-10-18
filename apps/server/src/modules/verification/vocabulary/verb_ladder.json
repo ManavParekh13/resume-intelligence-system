@@ -1,0 +1,61 @@
+{
+  "level1": [
+    "assisted",
+    "supported",
+    "helped",
+    "contributed",
+    "shadowed",
+    "maintained",
+    "participated",
+    "coordinated",
+    "tested",
+    "documented",
+    "aided",
+    "worked on"
+  ],
+  "level2": [
+    "built",
+    "developed",
+    "implemented",
+    "created",
+    "wrote",
+    "coded",
+    "configured",
+    "integrated",
+    "executed",
+    "deployed",
+    "resolved",
+    "delivered",
+    "added",
+    "produced"
+  ],
+  "level3": [
+    "engineered",
+    "optimized",
+    "designed",
+    "architected",
+    "refactored",
+    "overhauled",
+    "automated",
+    "modernized",
+    "accelerated",
+    "streamlined",
+    "scaled",
+    "redesigned",
+    "benchmarked",
+    "migrated"
+  ],
+  "level4": [
+    "led",
+    "spearheaded",
+    "directed",
+    "founded",
+    "pioneered",
+    "championed",
+    "orchestrated",
+    "governed",
+    "headed",
+    "managed",
+    "supervised"
+  ]
+}

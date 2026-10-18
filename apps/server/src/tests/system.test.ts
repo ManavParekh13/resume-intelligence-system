@@ -1072,6 +1072,10 @@ Responsibilities: Design scalable microservices and optimize query performance.`
   // Run Phase 1 Relevance-Based Content Selection Test Suite
   const { runSelectionTests } = await import('./selection.test');
   await runSelectionTests();
+
+  // Run Phase 2 Verification Engine Hardening Test Suite
+  const { runVerificationHardeningTests } = await import('./verification-hardening.test');
+  await runVerificationHardeningTests();
 }
 
 main().catch((err) => {

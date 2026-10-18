@@ -9,6 +9,11 @@ import {
   ClaimStatus,
   CandidateEvidence,
 } from '../../types';
+import {
+  ALL_TECH_VOCABULARY,
+  VERB_LADDER,
+  CAPABILITIES,
+} from './vocabulary';
 
 export class AppError extends Error {
   code: string;
@@ -26,21 +31,94 @@ export class AppError extends Error {
   }
 }
 
-// Standard technical vocabulary for entity extraction
-const COMPREHENSIVE_TECH_LIST = [
-  // Languages
-  'javascript', 'typescript', 'python', 'java', 'c++', 'c#', 'c', 'golang', 'go', 'rust', 'ruby', 'php', 'swift', 'kotlin', 'sql', 'scala', 'dart', 'r',
-  // Frameworks & Libraries
-  'react', 'next.js', 'vue', 'angular', 'svelte', 'node.js', 'express', 'nestjs', 'fastapi', 'flask', 'django', 'spring boot', 'graphql', 'socket.io',
-  'tailwind css', 'tailwind', 'bootstrap', 'redux', 'rxjs', 'jquery', 'pandas', 'numpy', 'scikit-learn', 'tensorflow', 'pytorch', 'opencv',
-  // Databases & Stores
-  'postgresql', 'postgres', 'mysql', 'sqlite', 'mongodb', 'redis', 'elasticsearch', 'cassandra', 'dynamodb', 'neo4j', 'couchdb', 'mariadb',
-  // Cloud & DevOps
-  'aws', 'amazon web services', 'gcp', 'google cloud', 'azure', 'docker', 'kubernetes', 'k8s', 'terraform', 'ansible', 'jenkins', 'ci/cd',
-  'cloudflare', 'nginx', 'apache', 'linux', 'bash', 'kafka', 'rabbitmq', 'activemq', 'sqs', 'sns', 'lambda',
-  // Tools
-  'git', 'github', 'gitlab', 'jira', 'postman', 'vite', 'webpack', 'prisma', 'hibernate'
-];
+/**
+ * Controlled technical vocabulary for entity extraction, loaded from modular JSON files.
+ * Exported for backward-compatibility with existing tests.
+ */
+export const COMPREHENSIVE_TECH_LIST: string[] = ALL_TECH_VOCABULARY;
+
+/**
+ * Escape regex special characters safely
+ */
+export function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Creates boundary-safe regex matching for technical terms,
+ * properly handling symbols in C++, C#, .NET, Node.js, CI/CD, and single-letter languages like C and R.
+ */
+export function createTokenRegex(token: string): RegExp {
+  const norm = token.trim().toLowerCase();
+  const escaped = escapeRegex(norm);
+
+  if (norm.startsWith('.')) {
+    return new RegExp(`(?:^|[\\s(,;:/\\[\\]])${escaped}(?=[\\s),;:/\\[\\].]|$)`, 'i');
+  }
+  if (/[+#]$/.test(norm)) {
+    return new RegExp(`(?:^|[\\s(,;:/\\[\\]])${escaped}(?=[\\s),;:/\\[\\].]|$)`, 'i');
+  }
+  if (norm === 'c') {
+    // Ensure 'c' is not followed by '+' or '#' so it never matches inside 'c++' or 'c#'
+    return new RegExp(`(?:^|[\\s(,;:/\\[\\]])c(?=[\\s),;:/\\[\\].]|$)`, 'i');
+  }
+  return new RegExp(`\\b${escaped}\\b`, 'i');
+}
+
+/**
+ * Canonical unit normalizer for composite metric comparisons.
+ */
+export function normalizeUnit(unit: string): string {
+  const u = (unit || '').toLowerCase().trim();
+  if (u === '%' || u === 'percent' || u === 'percentage') return '%';
+  if (['ms', 'millisecond', 'milliseconds'].includes(u)) return 'ms';
+  if (['s', 'sec', 'secs', 'second', 'seconds'].includes(u)) return 's';
+  if (['min', 'minute', 'minutes'].includes(u)) return 'min';
+  if (['hr', 'hrs', 'hour', 'hours'].includes(u)) return 'hrs';
+  if (['requests/sec', 'req/s', 'rps', 'qps', 'queries/sec', 'ops/sec'].includes(u)) return 'rps';
+  if (['client', 'clients', 'trader', 'traders', 'user', 'users', 'connection', 'connections', 'team', 'teams', 'student', 'students'].includes(u)) return 'users';
+  if (['image', 'images', 'sample', 'samples', 'repository', 'repositories', 'data point', 'data points'].includes(u)) return 'items';
+  if (['x', 'times'].includes(u)) return 'x';
+  if (['k', 'thousand'].includes(u)) return 'k';
+  if (['m', 'million'].includes(u)) return 'm';
+  if (['b', 'billion'].includes(u)) return 'b';
+  return u;
+}
+
+/**
+ * Numeric string normalizer (strips commas, trailing pluses, whitespace).
+ */
+export function normalizeMetricValue(val: string): string {
+  return (val || '').replace(/,/g, '').replace(/\+$/, '').trim();
+}
+
+/**
+ * Detects the highest ownership verb level in the opening clause of a text.
+ * Level 1: Support / Assistance
+ * Level 2: Execution / Delivery
+ * Level 3: Engineering / Architecture / Optimization
+ * Level 4: Leadership / Strategic Ownership
+ */
+export function detectVerbLevel(text: string): { verb: string; level: number } | null {
+  if (!text) return null;
+  const lower = text.toLowerCase().trim();
+  // Examine the opening 8 words where primary action verbs reside
+  const openingClause = lower.split(/\s+/).slice(0, 8).join(' ');
+
+  for (const v of VERB_LADDER.level4) {
+    if (createTokenRegex(v).test(openingClause)) return { verb: v, level: 4 };
+  }
+  for (const v of VERB_LADDER.level3) {
+    if (createTokenRegex(v).test(openingClause)) return { verb: v, level: 3 };
+  }
+  for (const v of VERB_LADDER.level2) {
+    if (createTokenRegex(v).test(openingClause)) return { verb: v, level: 2 };
+  }
+  for (const v of VERB_LADDER.level1) {
+    if (createTokenRegex(v).test(openingClause)) return { verb: v, level: 1 };
+  }
+  return null;
+}
 
 export class VerificationEngine {
   /**
@@ -52,17 +130,21 @@ export class VerificationEngine {
 
   /**
    * Extract recognized technologies from raw text using comprehensive vocabulary
+   * with boundary-safe token regexes to avoid substring false positives (e.g. 'digital' matching 'git').
    */
   public extractTechnologies(text: string): string[] {
-    const lower = text.toLowerCase();
     const found: string[] = [];
-    for (const tech of COMPREHENSIVE_TECH_LIST) {
-      if (tech.length <= 2) {
-        // Safe word boundary check for short terms like 'c', 'go', 'r'
-        const regex = new RegExp(`\\b${tech.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
-        if (regex.test(lower)) found.push(tech);
-      } else if (lower.includes(tech)) {
+    let textCopy = text;
+
+    // Check longer terms first, then mask them to avoid duplicate sub-term matches
+    for (const tech of ALL_TECH_VOCABULARY) {
+      const regex = createTokenRegex(tech);
+      if (regex.test(textCopy)) {
         found.push(tech);
+        // Mask out multi-word or compound terms so subterms aren't falsely extracted
+        if (tech.includes(' ') || tech.includes('.')) {
+          textCopy = textCopy.replace(regex, ' ___TECH_MASK___ ');
+        }
       }
     }
     return Array.from(new Set(found));
@@ -79,13 +161,15 @@ export class VerificationEngine {
     // 2. Latency/Time: 180ms, 42ms, 10s, 5m, 2 hrs
     // 3. Throughput/Rate: 5,000 req/s, 5000 rps, 1,000 requests/sec, 10k QPS
     // 4. Quantities/Counts with qualifiers: 1,000+ clients, 15,000 images, 350+ teams, 200+ students
-    // 5. Ordinals / Rankings: 1st, 2nd, 3rd, ranked #1, top 1%
-    // 6. Currencies: $10M, $200k
+    // 5. Multipliers: 10x, 2.5x faster
+    // 6. Ordinals / Rankings: 1st, 2nd, 3rd, ranked #1, top 1%
+    // 7. Currencies: $10M, $200k
     const metricRegexes = [
       /(\d+(?:\.\d+)?)\s*(%)/g,
       /(\d+(?:\.\d+)?)\s*(ms|milliseconds?|seconds?|s|min|minutes?|hrs|hours?)/gi,
       /(\d[\d,]*(?:\.\d+)?)\s*(requests?\/sec|req\/s|rps|qps|queries\/sec|ops\/sec)/gi,
       /(\d[\d,]*\+?)\s*(traders|clients|users|connections|images|samples|repositories|data points|teams|students)/gi,
+      /(\d+(?:\.\d+)?)\s*(x|times)\b/gi,
       /(?:ranked\s*)?#?(\d+)(?:st|nd|rd|th)?\s*(?:place|rank|among|\/)/gi,
       /\$(\d[\d,]*(?:\.\d+)?(?:\s*[KMBkmb]|million|billion)?)/gi,
     ];
@@ -118,8 +202,16 @@ export class VerificationEngine {
   }
 
   /**
+   * Detect verb level helper exposed on instance
+   */
+  public detectVerbLevel(text: string): { verb: string; level: number } | null {
+    return detectVerbLevel(text);
+  }
+
+  /**
    * Comprehensive candidate claims verification pipeline.
-   * Checks entities, dates, technologies, metrics, responsibilities, achievements, and factual alterations.
+   * Checks entities, dates, technologies, composite metrics, responsibilities, verb strength,
+   * technical capabilities, achievements, and factual alterations.
    */
   verifyClaims(
     masterProfile: MasterProfileData,
@@ -220,6 +312,9 @@ export class VerificationEngine {
 
       verifiedSourceTextsByEntry.set(expKey, allExpText);
 
+      // Extract technologies mentioned directly in experience text
+      this.extractTechnologies(allExpText).forEach(t => verifiedTechSet.add(this.normalizeToken(t)));
+
       const expMetrics = this.extractMetrics(allExpText);
       const metricSet = verifiedMetricsByEntry.get(expKey) || new Set<string>();
       expMetrics.forEach(m => metricSet.add(m.raw.toLowerCase()));
@@ -248,6 +343,9 @@ export class VerificationEngine {
 
       verifiedSourceTextsByEntry.set(projKey, allProjText);
 
+      // Extract technologies mentioned directly in project text
+      this.extractTechnologies(allProjText).forEach(t => verifiedTechSet.add(this.normalizeToken(t)));
+
       const projMetrics = this.extractMetrics(allProjText);
       const metricSet = verifiedMetricsByEntry.get(projKey) || new Set<string>();
       projMetrics.forEach(m => metricSet.add(m.raw.toLowerCase()));
@@ -269,7 +367,7 @@ export class VerificationEngine {
       if (cert.date) this.extractYears(cert.date).forEach(y => verifiedYearsSet.add(y));
     }
 
-    // Leadership & Positions of Responsibility (Section 5 Verification Guard)
+    // Leadership & Positions of Responsibility
     if (masterProfile.leaderships) {
       for (const lead of masterProfile.leaderships) {
         if (lead.organization) verifiedCompaniesSet.add(this.normalizeToken(lead.organization));
@@ -306,12 +404,13 @@ export class VerificationEngine {
       const parentSourceText = verifiedSourceTextsByEntry.get(entryKey) || originalText;
       const verifiedMetrics = verifiedMetricsByEntry.get(entryKey) || new Set<string>();
 
-      // A. Verify Technologies claimed in this bullet
-      for (const tech of COMPREHENSIVE_TECH_LIST) {
+      // A. Verify Technologies claimed in this bullet (with sub-term masking)
+      let bulletTextCopy = bulletText;
+      for (const tech of ALL_TECH_VOCABULARY) {
         const normTech = this.normalizeToken(tech);
-        const regex = new RegExp(`\\b${normTech.replace('+', '\\+').replace('.', '\\.')}\\b`, 'i');
+        const regex = createTokenRegex(tech);
 
-        if (regex.test(bulletText)) {
+        if (regex.test(bulletTextCopy)) {
           const isVerified = verifiedTechSet.has(normTech) || approvedClaimsSet.has(normTech);
 
           if (!isVerified) {
@@ -329,53 +428,188 @@ export class VerificationEngine {
               bulletText: bulletText,
             });
           }
+
+          // Mask compound / multi-word terms so subterms aren't falsely flagged
+          if (tech.includes(' ') || tech.includes('.')) {
+            bulletTextCopy = bulletTextCopy.replace(regex, ' ___TECH_MASK___ ');
+          }
         }
       }
 
-      // B. Verify Metrics (P0: never allow AI to alter or inflate numbers/latencies/percentages)
+      // B. Verify Composite Metrics (P0: never allow AI to alter numbers or swap units like 40% -> 40ms)
       const proposedMetrics = this.extractMetrics(bulletText);
       const originalMetrics = this.extractMetrics(originalText);
-      const originalMetricValues = new Set(originalMetrics.map(m => m.value));
-      const sourceMetricValues = new Set(
-        Array.from(verifiedMetrics).flatMap(raw => this.extractMetrics(raw).map(m => m.value))
-      );
+      const sourceMetrics = Array.from(verifiedMetrics).flatMap(raw => this.extractMetrics(raw));
+      const allKnownMetrics = [...originalMetrics, ...sourceMetrics];
 
       for (const pm of proposedMetrics) {
-        const isApproved = approvedClaimsSet.has(this.normalizeToken(pm.raw));
+        const normPmVal = normalizeMetricValue(pm.value);
+        const normPmUnit = normalizeUnit(pm.unit);
+        const pmComposite = `${normPmVal}_${normPmUnit}`;
+
+        // Check if user approved this metric
+        const isApproved =
+          approvedClaimsSet.has(this.normalizeToken(pm.raw)) ||
+          approvedClaimsSet.has(normPmVal) ||
+          approvedClaimsSet.has(pmComposite);
         if (isApproved) continue;
 
-        // Check if value existed in original bullet or parent entity evidence
-        const existsInOriginal = originalMetricValues.has(pm.value);
-        const existsInSource = sourceMetricValues.has(pm.value);
+        // Check exact match (both value AND unit must agree, or raw string matches)
+        const exactMatch = allKnownMetrics.find(km => {
+          const kmVal = normalizeMetricValue(km.value);
+          const kmUnit = normalizeUnit(km.unit);
+          if (km.raw.toLowerCase() === pm.raw.toLowerCase()) return true;
+          if (kmVal === normPmVal && kmUnit === normPmUnit) return true;
+          if (!normPmUnit && !kmUnit && kmVal === normPmVal) return true;
+          return false;
+        });
 
-        if (!existsInOriginal && !existsInSource) {
-          // Compare with original bullet metrics to detect altered numbers (e.g. 42ms -> 10ms)
-          const matchingUnitOriginal = originalMetrics.find(om => om.unit === pm.unit);
-          const isAlteredMetric = !!matchingUnitOriginal;
+        if (!exactMatch) {
+          // Check if metric unit matches existing metric but value changed (e.g. 42ms -> 10ms)
+          const matchingUnitMetric =
+            originalMetrics.find(om => normalizeUnit(om.unit) === normPmUnit && normPmUnit !== '') ||
+            sourceMetrics.find(sm => normalizeUnit(sm.unit) === normPmUnit && normPmUnit !== '');
 
-          claims.push({
-            id: uuidv4(),
-            claim: pm.raw,
-            type: 'metric',
-            sourceEvidence: [entryKey],
-            context: bulletText,
-            location: `${bullet.parentTitle} (${bullet.type})`,
-            status: isAlteredMetric ? 'conflicting' : 'unverified',
-            expectedValue: matchingUnitOriginal ? matchingUnitOriginal.raw : 'Unrecorded metric in Master Profile',
-            foundValue: pm.raw,
-            resolution: matchingUnitOriginal
-              ? `Revert altered metric '${pm.raw}' back to verified '${matchingUnitOriginal.raw}'`
-              : `Remove unverified metric '${pm.raw}' or confirm with verified evidence`,
-            reason: matchingUnitOriginal
-              ? `Metric value was changed from ${matchingUnitOriginal.raw} to ${pm.raw}`
-              : `Metric '${pm.raw}' does not appear in Master Profile evidence for this entry`,
-            bulletId: bullet.id,
-            bulletText: bulletText,
-          });
+          // Check if metric value matches existing metric but unit changed (e.g. 40% -> 40ms)
+          const matchingValueMetric =
+            originalMetrics.find(om => normalizeMetricValue(om.value) === normPmVal) ||
+            sourceMetrics.find(sm => normalizeMetricValue(sm.value) === normPmVal);
+
+          if (matchingUnitMetric) {
+            claims.push({
+              id: uuidv4(),
+              claim: pm.raw,
+              type: 'metric',
+              sourceEvidence: [entryKey],
+              context: bulletText,
+              location: `${bullet.parentTitle} (${bullet.type})`,
+              status: 'conflicting',
+              expectedValue: matchingUnitMetric.raw,
+              foundValue: pm.raw,
+              resolution: `Revert altered metric '${pm.raw}' back to verified '${matchingUnitMetric.raw}'`,
+              reason: `Metric value was changed from ${matchingUnitMetric.raw} to ${pm.raw}`,
+              bulletId: bullet.id,
+              bulletText: bulletText,
+            });
+          } else if (matchingValueMetric && normalizeUnit(matchingValueMetric.unit) !== normPmUnit) {
+            // Unit swap caught! (e.g. 40% -> 40ms)
+            claims.push({
+              id: uuidv4(),
+              claim: pm.raw,
+              type: 'metric',
+              sourceEvidence: [entryKey],
+              context: bulletText,
+              location: `${bullet.parentTitle} (${bullet.type})`,
+              status: 'conflicting',
+              expectedValue: matchingValueMetric.raw,
+              foundValue: pm.raw,
+              resolution: `Revert altered metric '${pm.raw}' back to verified '${matchingValueMetric.raw}'`,
+              reason: `Metric unit was altered from '${matchingValueMetric.raw}' to '${pm.raw}'`,
+              bulletId: bullet.id,
+              bulletText: bulletText,
+            });
+          } else {
+            // Entirely unrecorded metric in Master Profile
+            claims.push({
+              id: uuidv4(),
+              claim: pm.raw,
+              type: 'metric',
+              sourceEvidence: [entryKey],
+              context: bulletText,
+              location: `${bullet.parentTitle} (${bullet.type})`,
+              status: 'unverified',
+              expectedValue: 'Unrecorded metric in Master Profile',
+              foundValue: pm.raw,
+              resolution: `Remove unverified metric '${pm.raw}' or confirm with verified evidence`,
+              reason: `Metric '${pm.raw}' does not appear in Master Profile evidence for this entry`,
+              bulletId: bullet.id,
+              bulletText: bulletText,
+            });
+          }
         }
       }
 
-      // C. Verify Companies & Entities
+      // C. Verify Verb Strength & Ownership Ladder
+      const proposedVerb = detectVerbLevel(bulletText);
+      if (proposedVerb) {
+        const originalVerb = detectVerbLevel(originalText) || detectVerbLevel(parentSourceText);
+        const normVerb = this.normalizeToken(proposedVerb.verb);
+        const isVerbApproved = approvedClaimsSet.has(normVerb);
+
+        if (!isVerbApproved) {
+          let needsConfirmation = false;
+          let upgradeReason = '';
+
+          if (originalVerb) {
+            // Level 1 (support/assisted) escalated to Level 3 (engineered/architected) or Level 4 (led/spearheaded)
+            if (originalVerb.level === 1 && proposedVerb.level >= 3) {
+              needsConfirmation = true;
+              upgradeReason = `Action verb was upgraded from Level ${originalVerb.level} ('${originalVerb.verb}') to Level ${proposedVerb.level} ('${proposedVerb.verb}')`;
+            }
+            // Level 2 (built/developed) escalated to Level 4 (led/directed/spearheaded)
+            else if (originalVerb.level <= 2 && proposedVerb.level === 4) {
+              needsConfirmation = true;
+              upgradeReason = `Ownership escalated from Level ${originalVerb.level} ('${originalVerb.verb}') to Level 4 leadership ('${proposedVerb.verb}')`;
+            }
+          } else if (proposedVerb.level === 4) {
+            // Unverified leadership verb without supporting source evidence
+            const sourceHasLeadership = VERB_LADDER.level4.some(v => createTokenRegex(v).test(parentSourceText));
+            if (!sourceHasLeadership) {
+              needsConfirmation = true;
+              upgradeReason = `Unverified Level 4 leadership verb ('${proposedVerb.verb}') used without supporting evidence`;
+            }
+          }
+
+          if (needsConfirmation) {
+            claims.push({
+              id: uuidv4(),
+              claim: proposedVerb.verb.toUpperCase(),
+              type: 'responsibility',
+              sourceEvidence: [entryKey],
+              context: bulletText,
+              location: `${bullet.parentTitle} (${bullet.type})`,
+              status: 'requires_user_confirmation',
+              expectedValue: originalVerb ? `${originalVerb.verb} (Level ${originalVerb.level})` : 'Individual Contributor',
+              foundValue: `${proposedVerb.verb} (Level ${proposedVerb.level})`,
+              resolution: `Confirm leadership/ownership role '${proposedVerb.verb}' or revert to '${originalVerb?.verb || 'contributed'}'`,
+              reason: `${upgradeReason}; requires user confirmation of ownership scope`,
+              bulletId: bullet.id,
+              bulletText: bulletText,
+            });
+          }
+        }
+      }
+
+      // D. Verify Specialized Technical Capabilities (e.g. key rotation, sharding, zero-downtime)
+      for (const cap of CAPABILITIES) {
+        const capRegex = createTokenRegex(cap);
+        if (capRegex.test(bulletText)) {
+          const normCap = this.normalizeToken(cap);
+          const isVerified =
+            this.normalizeToken(parentSourceText).includes(normCap) ||
+            approvedClaimsSet.has(normCap) ||
+            masterProfile.projects.some(p => this.normalizeToken(p.shortDesc || '').includes(normCap) || (p.verifiedFacts || []).some(f => this.normalizeToken(f).includes(normCap))) ||
+            masterProfile.experiences.some(e => this.normalizeToken(e.description || '').includes(normCap) || (e.achievements || []).some(a => this.normalizeToken(a).includes(normCap)));
+
+          if (!isVerified) {
+            claims.push({
+              id: uuidv4(),
+              claim: cap.toUpperCase(),
+              type: 'general_fact',
+              sourceEvidence: [entryKey],
+              context: bulletText,
+              location: `${bullet.parentTitle} (${bullet.type})`,
+              status: 'unverified',
+              resolution: `Remove unverified capability '${cap}' or add evidence to Master Profile`,
+              reason: `Technical capability '${cap}' does not appear in Master Profile evidence for this entry`,
+              bulletId: bullet.id,
+              bulletText: bulletText,
+            });
+          }
+        }
+      }
+
+      // E. Verify Companies & Entities
       if (bullet.type === 'experience' && bullet.parentTitle) {
         const normParent = this.normalizeToken(bullet.parentTitle);
         const isVerifiedCompany = verifiedCompaniesSet.has(normParent) || approvedClaimsSet.has(normParent);
@@ -396,7 +630,7 @@ export class VerificationEngine {
         }
       }
 
-      // Check for mentions of unverified companies in bullet text (only for experience entries to avoid hackathon/event false positives in projects)
+      // Check for mentions of unverified companies in bullet text
       if (bullet.type === 'experience') {
         const companyMentionRegex = /\b(?:at|for|joined|led\s+(?:teams?|engineering|infrastructure)?\s+at)\s+([A-Z][a-zA-Z0-9&]+)\b/g;
         let cMatch;
@@ -431,7 +665,7 @@ export class VerificationEngine {
         }
       }
 
-      // D. Verify Responsibilities & Role Exaggerations
+      // F. Verify Responsibilities & Role Exaggerations
       const unsupportedRoleKeywords = [
         'budget', 'operating budget', 'departmental budget', 'hiring decisions', 'executive hiring',
         'managed 50 engineers', 'budget of', 'director of', 'vice president', 'cto', 'founded company',
@@ -458,7 +692,7 @@ export class VerificationEngine {
         }
       }
 
-      // E. Verify Dates (Section 12: invented date, incorrect date, verified date)
+      // G. Verify Dates
       const proposedYears = this.extractYears(bulletText);
       const parentRange = entryDateRanges.get(entryKey);
 
@@ -466,9 +700,7 @@ export class VerificationEngine {
         const isApproved = approvedClaimsSet.has(String(yr));
         if (isApproved) continue;
 
-        // Check if date is outside candidate's known career timeline
         const isOutsideTimeline = yr < minKnownYear - 1 || yr > maxKnownYear + 1;
-        // Check if date conflicts with the parent entry's dates
         const conflictsWithParent = parentRange && (
           (parentRange.startYears.length > 0 && Math.abs(yr - Math.min(...parentRange.startYears)) > 2) &&
           (parentRange.endYears.length > 0 && Math.abs(yr - Math.max(...parentRange.endYears)) > 2)
@@ -495,7 +727,7 @@ export class VerificationEngine {
         }
       }
 
-      // F. Verify Education Claims (Section 12: invented degree, invented institution, incorrect CGPA)
+      // H. Verify Education Claims
       const degreesToCheck = [
         { name: 'Ph.D.', regex: /\b(?:ph\.?d\.?|doctorate)\b/i },
         { name: 'Master of Science', regex: /\b(?:master\s+of\s+science|m\.?s\.?\s+in|m\.?tech)\b/i },
@@ -550,7 +782,7 @@ export class VerificationEngine {
         }
       }
 
-      // G. Verify Achievements & Awards (Section 12: invented achievement vs verified achievement)
+      // I. Verify Achievements & Awards
       const distinctiveAchievementKeywords = [
         '1st place', 'first place', 'gold medal', 'hackathon winner', 'forbes 30 under 30',
         'patent granted', 'patent pending', 'world finals', 'national champion'
@@ -624,17 +856,34 @@ export class VerificationEngine {
    */
   removeClaimFromText(text: string, claim: string, originalBullet?: string): string {
     if (!text || !claim) return text;
-    const escaped = claim.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escaped = escapeRegex(claim.trim());
+    const startBoundary = /^\w/.test(claim.trim()) ? '\\b' : '';
+    const endBoundary = /\w$/.test(claim.trim()) ? '\\b' : '';
 
-    // Case-insensitive replacement of standalone claim and adjacent prepositions/connectors
-    const regex = new RegExp(`(\\b(?:with|using|in|and|,|via|at|for)\\s+)?${escaped}(?:\\s*(?:and|,)\\s*)?`, 'gi');
-    let cleaned = text.replace(regex, ' ').replace(/\s{2,}/g, ' ').trim();
+    let cleaned = text;
+
+    // Pattern 1: Claim followed by connector: "C++, ", "C++ and "
+    const followedByConnector = new RegExp(`${startBoundary}${escaped}\\s*(?:and|,)\\s*`, 'gi');
+    if (followedByConnector.test(cleaned)) {
+      cleaned = cleaned.replace(followedByConnector, '');
+    } else {
+      // Pattern 2: Preceded by connector: ", C++", " and C++"
+      const precededByConnector = new RegExp(`\\s*(?:and|,)\\s*${startBoundary}${escaped}${endBoundary}`, 'gi');
+      if (precededByConnector.test(cleaned)) {
+        cleaned = cleaned.replace(precededByConnector, '');
+      } else {
+        // Pattern 3: Standalone or preceded by preposition: "using C++", "in C++", "at C++"
+        const standaloneWithPrep = new RegExp(`(?:\\b(?:with|using|in|at|for|via)\\s+)?${startBoundary}${escaped}${endBoundary}`, 'gi');
+        cleaned = cleaned.replace(standaloneWithPrep, '');
+      }
+    }
 
     // Clean up trailing commas, double punctuation, dangling prepositions
     cleaned = cleaned
       .replace(/,\s*\./g, '.')
+      .replace(/,\s*,/g, ',')
       .replace(/\s*,\s*$/g, '')
-      .replace(/\b(?:with|using|in|and|via|at)\s*\./gi, '.')
+      .replace(/\b(?:with|using|in|and|via|at|for)\s*\./gi, '.')
       .replace(/\s{2,}/g, ' ')
       .trim();
 
