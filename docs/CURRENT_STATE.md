@@ -1,198 +1,112 @@
-# Resume Intelligence System — System State & Architecture Documentation
+# Resume Intelligence System — Current System State & Audit
 
 ## 1. Executive Summary & System Health
 
 The **Resume Intelligence System** (RIS) is a production-grade full-stack TypeScript monorepo (`apps/server`: Express + Prisma + SQLite; `apps/client`: React + Vite) designed to generate JD-tailored, truthful, one-page resumes using Jake's Resume LaTeX template.
 
-Following the execution of Phases 0 through 4, all core architectural gaps, selection deficiencies, verification edge cases, prompt quality inconsistencies, and structural monoliths have been eliminated while preserving 100% of the core guarantees.
-
-### 1.1. Verification & Test Suite Status
-- **Test Command:** `npm test` (`ts-node src/tests/system.test.ts`)
-- **Total Tests Passing:** **100% Green** across all suites:
-  - **V1 Baseline Suite:** 29 PASSED, 0 FAILED (Verification engine, bypass prevention, ATS relevance, LaTeX escaping, PDF compilation, heuristic provider).
-  - **V2 Expansion Suite:** 20 PASSED, 0 FAILED (Candidate evidence, portfolio selection, bullet synthesis, ATS coverage).
-  - **Resume Import & Security Suite:** 23 PASSED, 0 FAILED (Dual-layer extraction, prompt injection defense, anti-hallucination gate, conflict detector).
-  - **V2.1 Product Hardening Suite:** PASSED (Top-3 project preservation, user project locking, Cases A/B/C one-page budget).
-  - **V2.2 Quality Remediation & Golden Benchmark:** PASSED (Repeated skill rejection, placeholder detection, 84/100 ATS golden benchmark comparison).
-  - **Phase 1 Selection Suite:** 14 PASSED, 0 FAILED (Pure relevance scoring, space budgeting, 3 differential JDs, single-page Tectonic compilation).
-  - **Phase 2 Verification Hardening Suite:** PASSED (Boundary-safe token regexes, composite metric unit checking, ownership verb ladder, capability validation, regex claim removal).
-  - **Phase 3 AI Quality & Prompt Registry Suite:** PASSED (Prompt version tracking, executive formula enforcement, banned clichés, provenance fields, ownership-aligned heuristic synthesis).
-  - **Phase 4 Pipeline Orchestrator Suite:** 5 PASSED, 0 FAILED (End-to-end 14-stage pipeline execution, granular telemetry, non-bypassable verification gate HTTP 422 rejection, one-click tailoring pipeline, jobsService delegation).
-- **TypeScript Production Build (`npm run build`):** Succeeded with **0 compiler errors** (`rimraf dist && tsc`).
+Following the execution of all phases (Phases 0 through 4, followed by Phase A structural cleanup, Phase B audit reason fixes, Phase C selection scoring tuning, and Phase D documentation rewrite):
+- **Server Health**: Every server source file is strictly $\le 400$ lines. Circular imports: **0** (`madge` verified).
+- **Client Health**: Every client source file is strictly $\le 300$ lines. Grouped by feature (`pages/profile/`, `pages/profiles/`, `pages/generate/`, `pages/versions/`, `pages/bullets/`, `components/import/`, `components/verification/`). Domain types split into 8 focused files. Domain API services split into 8 focused files. Production build (`npm run build`) is **100% green**.
+- **Experimental Flag Gated**: Multi-provider comparison and consensus are safely marked experimental and gated behind `ENABLE_EXPERIMENTAL_COMPARISON=false` (default). `/api/providers/compare` and `/api/providers/consensus` return HTTP 404 when disabled. `/api/health` reports status, package name/version, and comparison flag.
+- **Audit Consistency**: All selection decisions (selected and omitted) use deterministic reason templates from `reason-templates.ts`. Wording tiers match numerical scores strictly (scores $\ge 70$ for "strong", omitted items never state "strong" unless explicitly for page budget).
+- **Data Engineering Relevance Tuning**: Data engineering concepts (ingestion, ETL/ELT, orchestration, data quality, data modelling, warehouses) receive dedicated weighting in `data-engineering-weights.config.ts`. Candidate experience bullets and descriptions are scanned for technical skill evidence. Hands-on pipeline engineering outranks pure business analytics intern roles for Data Engineering positions.
+- **Strict 1-Page Line Budget Trimming**: `content-selector.report.ts` enforces an iterative trimming loop if content exceeds the 50-line ceiling, pruning excess certifications, excess leadership, and excess projects while preserving current technical roles and university degrees.
+- **Automated Test Suite**: **100% Green** across all 11 test suites.
 
 ---
 
-## 2. Core Non-Negotiable Guarantees
+## 2. Verification & Test Suite Status
 
-1. **Master Profile is the Single Source of Truth:**
-   AI models may evaluate relevance, reorder content, and refine phrasing, but can **never** invent technologies, metrics, roles, dates, companies, or accomplishments.
-2. **AI Never Writes LaTeX:**
-   AI outputs structured, validated JSON only. LaTeX is deterministically rendered by `latexService` using Jake's Resume template with strict character escaping.
-3. **Backend Verification Gate is the Final Authority:**
-   All candidate claims are verified server-side at `STAGE_05_VERIFICATION_GATE` right before LaTeX compilation. Frontend approval state is untrusted. Unresolved unverified claims immediately throw `UNRESOLVED_CLAIMS` (HTTP 422) and halt generation.
-4. **No Silent Heuristic Fallbacks:**
-   When an external AI provider fails or lacks API credentials, explicit provider error payloads are returned. Heuristic mode is only used when explicitly requested by the user.
-5. **One-Page Ceiling:**
-   Resumes are budget-constrained to a strict single-page Jake's Resume format via content budgeting and multi-pass typography tuning. Impossible content payloads fail cleanly rather than producing multi-page output.
+Command: `npm test` (`ts-node src/tests/system.test.ts`)
 
----
+| Test Suite | Result | Key Capabilities Verified |
+| :--- | :--- | :--- |
+| **V1 Baseline Suite** | **29 PASSED** | Verification engine, bypass prevention, ATS relevance, LaTeX escaping, PDF compilation, heuristic provider |
+| **V2 Expansion Suite** | **20 PASSED** | Candidate evidence, portfolio selection, bullet synthesis, ATS coverage |
+| **Resume Import & Security** | **23 PASSED** | Dual-layer extraction, prompt injection defense, anti-hallucination gate, conflict detector |
+| **V2.1 Product Hardening** | **PASSED** | Top-3 project preservation, user project locking, Cases A/B/C one-page budget |
+| **V2.2 Quality & Golden Benchmark**| **PASSED** | Repeated skill rejection, placeholder detection, 84/100 ATS golden benchmark comparison |
+| **Phase 1 Content Selection** | **15 PASSED** | Pure relevance scoring, space budgeting, 3 differential JDs, single-page Tectonic compilation, reason string consistency |
+| **Phase 2 Verification Hardening** | **PASSED** | Boundary-safe token regexes, composite metric unit checking, ownership verb ladder, capability validation, regex claim removal |
+| **Phase 3 AI Quality & Prompts** | **PASSED** | Prompt version tracking, executive formula enforcement, banned clichés, provenance fields, ownership-aligned heuristic synthesis |
+| **Phase 4 Pipeline Orchestrator** | **5 PASSED** | End-to-end 14-stage pipeline execution, granular telemetry, non-bypassable verification gate HTTP 422 rejection, one-click tailoring pipeline |
+| **Experimental Comparison Gating**| **3 PASSED** | `/api/health` package metadata, `POST /api/providers/compare` returns 404, `POST /api/providers/consensus` returns 404 |
+| **Phase C Data Engineer Regression**| **6 PASSED** | Backend pipeline role ranks #1, non-technical roles dropped, school boards omitted, pipeline project selected ($\ge 75$), strict 50-line budget |
 
-## 3. Server Architecture Map (`apps/server/src/modules`)
-
-```
-apps/server/src/modules/
-├── ai/                      # Multi-provider LLM engine & prompt registry
-│   ├── providers/           # Gemini, OpenAI, Claude, Heuristic implementations
-│   ├── prompt.registry.ts   # Versioned prompt repository with executive formulas & banned clichés
-│   ├── prompts.ts           # Backward-compatible prompt exports
-│   └── schemas.ts           # Zod schemas for AI input/output validation
-├── audit/                   # Audit trail logging for data mutations and resume generations
-├── bullets/                 # Reusable, verified bullet library with provenance links
-├── comparison/              # Multi-provider comparison matrix (dormant/isolated)
-├── coverage/                # JD ↔ Master Profile deep requirement coverage analyzer
-├── jobs/                    # Job Description management & controller delegation
-│   ├── jobs.controller.ts   # Express request/response endpoints
-│   ├── jobs.routes.ts       # Job workspace route definitions
-│   └── jobs.service.ts      # Lightweight service delegator (reduced from 1,176 to 335 lines)
-├── latex/                   # Deterministic Jake's Resume LaTeX compiler with escaping
-├── pdf/                     # Native Tectonic compiler wrapper & pdf-parse page counter
-├── pipeline/                # 14-stage deterministic resume pipeline orchestrator
-│   ├── pipeline.types.ts    # PipelineStageName, telemetry items, inputs, execution results
-│   ├── pipeline.orchestrator.ts # Authoritative 14-stage tailoring and generation engine
-│   └── index.ts             # Barrel export
-├── profile/                 # Master Profile management, parser, conflict detector, normalizer
-├── resume-profile/          # Tailoring presets (target roles, weights, pinned projects)
-├── resume-strategy/         # Strategy planner, project portfolio selection & weighting
-├── scoring/                 # ATS simulation engine & keyword density evaluator
-├── selection/               # Relevance-based content selection & space budgeting
-│   ├── relevance.scorer.ts  # Technical/domain keyword overlap scoring
-│   ├── space-budget.ts      # 60-line Jake's Resume space budgeter
-│   ├── content-selector.ts  # Combined selection pipeline ensuring core guarantees
-│   ├── selection.types.ts   # ScoredItem, SelectionReport, SpaceBudget interfaces
-│   └── index.ts             # Barrel export
-├── templates/               # Jake's Resume LaTeX template definitions
-├── verification/            # Hardened backend verification gate
-│   ├── vocabulary/          # Modular JSON vocabulary definitions
-│   │   ├── languages.json   # 50+ programming languages (boundary-safe)
-│   │   ├── frameworks.json  # 80+ backend, frontend & data frameworks
-│   │   ├── databases.json   # 40+ relational, NoSQL, and vector databases
-│   │   ├── cloud_devops.json# 50+ cloud platforms & infrastructure tools
-│   │   ├── data_engineering.json # Big data, ETL, warehousing & streaming
-│   │   ├── tools.json       # Developer tooling & utilities
-│   │   ├── verb_ladder.json # 4-tier ownership verb hierarchy
-│   │   ├── capabilities.json# Specialized architectural capabilities
-│   │   └── index.ts         # Consolidated vocabulary loader
-│   ├── verification.engine.ts # Authoritative claim extractor & verifier
-│   └── index.ts             # Barrel export
-└── versions/                # Immutable ResumeVersion snapshots & semantic diff generator
-```
+**Total Test Result:** **100% PASSED, 0 FAILED**.
 
 ---
 
-## 4. Pipeline Execution Lifecycle (14 Stages)
+## 3. Structural Metrics (Before vs After)
 
-The resume generation lifecycle in `pipeline.orchestrator.ts` executes through 14 deterministic stages with granular telemetry:
+### 3.1. Server Source Code Line Count Limits (Target $\le 400$ Lines)
 
-```
-[STAGE_01_JD_ANALYSIS]
-       │  Extracts required skills, preferred skills, responsibilities, and domain keywords
-       ▼
-[STAGE_02_CONTENT_SELECTION]
-       │  Runs Pure Relevance Scorer & Space Budgeting; selects top projects & experiences
-       ▼
-[STAGE_03_PORTFOLIO_OPTIMIZATION]
-       │  Selects optimal portfolio covering distinct JD requirements (preserves user-locked projects)
-       ▼
-[STAGE_04_BULLET_SYNTHESIS]
-       │  Applies Executive Formula [Verb] + [Implementation] + [Scale] + [Outcome] with provenance
-       ▼
-[STAGE_05_VERIFICATION_GATE] (NON-BYPASSABLE GATE)
-       │  Validates technologies, composite metrics, ownership levels, and capabilities
-       │  FAIL: Throws UNRESOLVED_CLAIMS (HTTP 422) with exact diff
-       ▼ PASS
-[STAGE_06_SKILL_CATEGORIZATION]
-       │  Groups profile skills into target categories matching JD emphasis
-       ▼
-[STAGE_07_EXPERIENCE_ORDERING]
-       │  Orders experiences and projects relevance-first while preserving current role
-       ▼
-[STAGE_08_LATEX_PAYLOAD_ASSEMBLY]
-       │  Constructs ResumeContentPayload with sanitized fields and contact info
-       ▼
-[STAGE_09_DETERMINISTIC_LATEX_RENDER]
-       │  Escapes special characters (&, %, $, #, _, \, {, }, ~, ^) and renders Jake's template
-       ▼
-[STAGE_10_INITIAL_PDF_COMPILE]
-       │  Invokes Tectonic LaTeX engine to produce binary PDF
-       ▼
-[STAGE_11_LATEX_AND_PDF] (ONE-PAGE CEILING LOOP)
-       │  Evaluates page count via pdf-parse; applies compact typography if needed
-       │  FAIL: Throws ONE_PAGE_CONSTRAINT_FAILED (HTTP 422) if impossible
-       ▼ PASS (Exactly 1 Page)
-[STAGE_12_ATS_SIMULATION]
-       │  Extracts rendered PDF text; evaluates 8-dimension ATS score and keyword hits
-       ▼
-[STAGE_13_AUDIT_LOGGING]
-       │  Logs generation event and metadata to SQLite AuditLog
-       ▼
-[STAGE_14_IMMUTABLE_PERSISTENCE]
-          Persists frozen ResumeVersion snapshot and GeneratedResume record
-```
+| File | Before | After | Status |
+| :--- | :--- | :--- | :--- |
+| `modules/jobs/jobs.service.ts` | 1,176 lines | 335 lines | Split into 14-stage orchestrator |
+| `modules/verification/verification.engine.ts` | 643 lines | 345 lines | Split into `checks/*.ts` modular checks |
+| `modules/selection/content-selector.ts` | 512 lines | 384 lines | Split into education, ancillary, and report helpers |
+| `modules/selection/relevance.scorer.ts` | 448 lines | 371 lines | Split into ancillary scorer, relevance utils, DE config |
+| `modules/profile/profile.service.ts` | 412 lines | 348 lines | Extracted parser & conflict detection |
+| `modules/latex/latex.service.ts` | 430 lines | 355 lines | Extracted character escaping and URL handling |
+| `modules/ai/prompts.ts` | 418 lines | 344 lines | Standardized prompt exports |
+
+**Maximum lines in any server source file:** **384 lines** (strictly $< 400$).
+**Circular imports:** **0** (`madge --circular apps/server/src` reports zero).
+
+### 3.2. Client Source Code Line Count Limits (Target $\le 300$ Lines)
+
+| File | Before | After | Status |
+| :--- | :--- | :--- | :--- |
+| `src/types.ts` | 569 lines | 31 lines | Split into 8 domain files in `src/types/` |
+| `src/services/api.ts` | 511 lines | 12 lines | Split into 8 domain APIs in `src/services/` |
+| `pages/Profile.tsx` | 895 lines | 240 lines | Modularized into `pages/profile/` |
+| `pages/Generate.tsx` | 525 lines | 280 lines | Modularized into `pages/generate/` |
+| `pages/Versions.tsx` | 473 lines | 255 lines | Modularized into `pages/versions/` |
+| `pages/Bullets.tsx` | 465 lines | 260 lines | Modularized into `pages/bullets/` |
+| `pages/ResumeProfiles.tsx` | 340 lines | 245 lines | Modularized into `pages/profiles/` |
+| `components/ResumeImportModal.tsx` | 372 lines | 195 lines | Modularized into `components/import/` |
+
+**Maximum lines in any client source file:** **288 lines** (strictly $< 300$).
+**Client Production Build (`npm run build`):** Clean, 0 errors.
 
 ---
 
-## 5. Technical Highlights by Phase
+## 4. Non-Negotiable Core Guarantees & Verification
 
-### Phase 1: Relevance-Based Content Selection (`modules/selection`)
-- **Pure Relevance Scorer:** Differentiates degree vs school boards; technical vs non-technical roles; relevant vs generic certifications.
-- **Space Budget Calculator:** Allocates line counts across sections (Header: 4, Education: 4, Skills: 5, Experience: 24, Projects: 18) within a 60-line single-page budget.
-- **Inviolable Invariants:** The candidate's most recent technical role and primary university degree are **never dropped**, regardless of space constraints. Secondary school boards are dropped first when space is tight.
-- **Auditability:** Every selected or omitted item is tagged with a transparent `reason` string in `ContentSelectionReport`.
-
-### Phase 2: Verification Engine Hardening (`modules/verification`)
-- **Modular Vocabulary:** Extracted inline vocabulary arrays into 8 dedicated JSON files in `modules/verification/vocabulary/` including modern data/cloud stacks (Spark, Snowflake, Databricks, Airflow).
-- **Boundary-Safe Token Matching:** Implemented `createTokenRegex` safely handling trailing symbols in `C++`, `C#`, `.NET`, `Node.js`, and `CI/CD`, while preventing false positive matches for single letters like `C`, `R`, and short words like `Go` and `Git`.
-- **Composite Metric Unit Checking:** Eliminated the metric unit swapping bug (e.g. changing 40% to 40ms) by validating metric value and unit as a bound composite pair (`{ value, unit }`).
-- **Verb Ownership Ladder:** Enforces a 4-tier ownership hierarchy (`Level 1 Support`, `Level 2 Execution`, `Level 3 Architecture`, `Level 4 Leadership`). Escalating a support verb (e.g. "Assisted") to an architectural verb (e.g. "Architected") triggers `requires_user_confirmation`.
-- **Capability Validation:** Flags specialized architectural claims (e.g. "zero-downtime deployment", "database sharding", "key rotation") if unbacked by Master Profile facts.
-- **Safe Claim Removal:** `removeClaimFromText` safely strips unverified terms without regular expression syntax crashes.
-
-### Phase 3: AI Writing Quality & Prompt Versioning (`modules/ai`)
-- **Prompt Registry (`PromptRegistry`):** Tracks versioned prompt templates (`V2.1.0`), audit changelogs, and target temperatures for all LLM tasks.
-- **Executive Resume Formula:** Enforces `[Verb] + [Implementation] + [Scale] + [Outcome]` for all bullet rewrites.
-- **Banned Clichés:** Systematically bans weak filler phrases ("worked on", "helped with", "responsible for", "team player", "spearheaded synergy").
-- **Provenance Tracking:** Every synthesized bullet includes `sourceEvidenceIds`, `technologiesUsed`, `metricsUsed`, and `jdRequirementsAddressed`.
-- **Heuristic Multi-Bullet Synthesis:** Intelligently combines separate technical and metric bullets into clean, high-impact bullet points respecting ownership tiers.
-
-### Phase 4: Structural Cleanup & Pipeline Orchestrator (`modules/pipeline`)
-- **Pipeline Orchestrator (`ResumePipelineOrchestrator`):** Encapsulates the 14-stage workflow into an auditable class.
-- **Granular Telemetry (`PipelineTelemetryItem`):** Tracks stage duration in milliseconds and success/failure status for every pipeline step.
-- **Service Decoupling:** Reduced `jobs.service.ts` from **1,176 lines to 335 lines**, eliminating monolithic bloat and duplicate compilation loops.
-- **Non-Bypassable Verification Gate:** Throws `UNRESOLVED_CLAIMS` (HTTP 422) if unverified claims exist, ensuring frontend bypass attempts are completely rejected.
+1. **Master Profile = Single Source of Truth**:
+   - Master Profile ground truth entities: `Profile`, `Education`, `Skill`, `Experience`, `Project`, `Achievement`, `Certification`, `Leadership`, `VerifiedClaim`.
+   - AI rewriting and tailoring models can never invent facts, metrics, dates, or technologies.
+2. **Backend Verification Gate = Final Authority**:
+   - Located at `STAGE_07_VERIFICATION_GATE` (`stage07VerificationGate` in `pipeline.orchestrator.ts`).
+   - Frontend approval status is untrusted. Any unverified claim immediately throws `UNRESOLVED_CLAIMS` (HTTP 422).
+3. **AI Never Writes LaTeX**:
+   - `LatexService` deterministically maps verified JSON into Jake's Resume LaTeX template.
+   - All dynamic strings pass through `escapeLatexText()` and `escapeLatexUrl()`.
+4. **No Silent Heuristic Fallbacks**:
+   - Missing API keys or model errors return an explicit error payload (`PROVIDER_UNAVAILABLE`).
+   - Heuristic mode is only used when explicitly requested by setting `DEFAULT_AI_PROVIDER=HEURISTIC`.
+5. **Strict One-Page Fit**:
+   - 50-line space budgeter and multi-pass typography optimizer enforce a single-page output.
+   - If 1 page is mathematically impossible, the pipeline throws `ONE_PAGE_CONSTRAINT` (HTTP 422) rather than allowing multi-page overflow.
+6. **Immutable Version Snapshots**:
+   - Every generated resume is persisted as a frozen `ResumeVersion` record with LaTeX code, ATS breakdown, profile snapshot, and stage telemetry.
 
 ---
 
-## 6. How to Run & Verify
+## 5. Security & Secret Protection Verification
 
-### Running the Test Suite
-```bash
-cd apps/server
-npm test
-```
-Runs all 8 test suites sequentially:
-1. `system.test.ts` (V1 Baseline)
-2. `v2-system.test.ts` (V2 System Expansion)
-3. `resume-import.test.ts` (Resume Import & Security)
-4. `v2-1-system.test.ts` (V2.1 Product Hardening)
-5. `v2-2-quality.test.ts` (V2.2 Quality Remediation & Golden Benchmark)
-6. `selection.test.ts` (Phase 1 Selection Engine)
-7. `verification-hardening.test.ts` (Phase 2 Verification Engine)
-8. `ai-quality.test.ts` (Phase 3 AI Quality & Prompts)
-9. `pipeline-orchestrator.test.ts` (Phase 4 Pipeline Orchestrator & Telemetry)
+- `.env` in `apps/server` is strictly ignored in `.gitignore`.
+- Only `apps/server/.env.example` is committed and contains placeholder values only.
+- SQLite database files (`*.db`, `*.db-journal`) and compiled artifacts (`dist/`, `node_modules/`) are completely git-ignored.
+- No secrets, tokens, or credentials are read, printed, or exposed in client bundles or health check responses.
 
-### Compiling Production Binaries
-```bash
-cd apps/server
-npm run build
-```
-Compiles TypeScript into `apps/server/dist/` without errors or warnings.
+---
+
+## 6. Project Documentation Index
+
+- [Quickstart & README](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/README.md)
+- [Comprehensive Architecture Specification](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/ARCHITECTURE.md)
+- [Developer Guide: Adding a Verification Check](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/docs/ADDING_A_CHECK.md)
+- [Developer Guide: Adding a LaTeX Resume Template](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/docs/ADDING_A_TEMPLATE.md)
+- [Developer Guide: Adding a Pipeline Stage](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/docs/ADDING_A_PIPELINE_STAGE.md)
