@@ -240,11 +240,11 @@ export class CoverageService {
     }
 
     // Determine Coverage Status according to Section 7 Semantics
-    let coverage: CoverageCategory = 'MISSING';
+    let coverage: CoverageCategory = 'Missing';
     let reason: string | undefined = undefined;
 
     if (evidenceLevel === 'MISSING') {
-      coverage = 'MISSING';
+      coverage = 'Missing';
       reason = masterProfileEvidence;
     } else if (evidenceLevel === 'DIRECT') {
       if (matchedInResume) {
@@ -266,7 +266,7 @@ export class CoverageService {
         coverage = 'IMPLICIT';
         reason = `Implicitly suggested by verified ${meta.parent || 'profile context'}, but no explicit proof.`;
       } else {
-        coverage = 'MISSING';
+        coverage = 'Missing';
         reason = `No explicit evidence found in Master Profile.`;
       }
     }
