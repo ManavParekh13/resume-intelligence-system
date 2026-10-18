@@ -1,134 +1,112 @@
-# Resume Intelligence System — V2
+# Resume Intelligence System
 
-Production-grade full-stack platform for automated, zero-hallucination resume tailoring: from Job Description multi-provider analysis and consensus, Master Profile evidence matching, and project prioritization, to fact-preserving bullet optimization, reusable bullet libraries, strict backend verification gates, deterministic Jake's Resume LaTeX compilation, and immutable version tracking.
+Production-grade full-stack platform for automated, zero-hallucination resume tailoring: from Job Description analysis and candidate relevance scoring, to fact-preserving bullet optimization, non-bypassable backend verification gates, deterministic Jake's Resume LaTeX compilation, and immutable version tracking.
 
 ---
 
-## 🎯 V2 Pipeline Architecture
+## 🎯 14-Stage Pipeline Architecture
 
 ```
-              ┌──────────────────┐
-              │  MASTER PROFILE  │
-              │  SOURCE OF TRUTH │
-              └────────┬─────────┘
-                       │
-                       ▼
-              ┌──────────────────┐
-              │ RESUME PROFILE  │
-              │ PRESENTATION    │
-              │ STRATEGY ONLY   │
-              └────────┬─────────┘
-                       │
-                       ▼
-             ┌────────────────────┐
-             │       JD           │
-             └─────────┬──────────┘
-                       │
-                       ▼
-          ┌───────────────────────────┐
-          │ AI PROVIDER ANALYSIS      │
-          │ OpenAI / Claude / Gemini  │
-          └─────────────┬─────────────┘
-                        │
-                ┌───────┴────────┐
-                ▼                ▼
-          COMPARISON         CONSENSUS
-                │                │
-                └───────┬────────┘
-                        ▼
-                RESUME STRATEGY
-                        │
-                        ▼
-                PROJECT SELECTION
-                        │
-                        ▼
-                 BULLET LIBRARY
-                        │
-                        ▼
-                BULLET OPTIMIZATION
-                        │
-                        ▼
-             ┌─────────────────────┐
-             │ BACKEND VERIFICATION│
-             │ FINAL AUTHORITY     │
-             └──────────┬──────────┘
-                        │
-                 PASS ──┴── FAIL
-                  │          │
-                  ▼          ▼
-              RENDER       REJECT
-                  │
-                  ▼
-             JAKE TEMPLATE
-                  │
-                  ▼
-               LaTeX
-                  │
-                  ▼
-              PDF / ATS
-                  │
-                  ▼
-          IMMUTABLE VERSION
+           ┌────────────────────────────────┐
+           │     CANDIDATE MASTER PROFILE   │ (Single Source of Truth)
+           └───────────────┬────────────────┘
+                           │
+                           ▼
+                 ┌───────────────────┐
+                 │  TARGET JD INPUT  │
+                 └─────────┬─────────┘
+                           │
+                           ▼
+           ┌────────────────────────────────┐
+ 01-03     │  AI JD ANALYSIS & RELEVANCE    │
+           │  • Skill & Keyword Extraction  │
+           │  • Pure Relevance Scorer       │
+           │  • Space Budgeter (60 lines)   │
+           │  • Optimal Portfolio Selection │
+           └───────────────┬────────────────┘
+                           │
+                           ▼
+           ┌────────────────────────────────┐
+ 04        │  BULLET SYNTHESIS & REWRITE    │
+           │  • Formula: Verb + Impl +      │
+           │    Scale + Outcome             │
+           │  • Anti-Cliché / Banned Filter │
+           │  • Provenance Evidence IDs     │
+           └───────────────┬────────────────┘
+                           │
+                           ▼
+           ┌────────────────────────────────┐
+ 05        │  BACKEND VERIFICATION GATE     │ ── FAIL ──┐
+           │  (Non-Bypassable Authority)    │           │ (HTTP 422
+           │  • Safe Token Regexes (C++, C#)│           ▼  UNRESOLVED_CLAIMS)
+           │  • Composite Metrics (40%, ms) │        REJECT
+           │  • Verb Ownership Ladder (L1-4)│
+           │  • Capability & Subterm Checks │
+           └───────────────┬────────────────┘
+                           │ PASS
+                           ▼
+           ┌────────────────────────────────┐
+ 06-08     │  STRUCTURE & ORDERING          │
+           │  • Skill Categorization        │
+           │  • Relevance-First Ordering    │
+           │  • Current Role/Degree Invariant│
+           └───────────────┬────────────────┘
+                           │
+                           ▼
+           ┌────────────────────────────────┐
+ 09-11     │  LATEX RENDER & TECTONIC PDF   │ ── FAIL ──┐
+           │  • Character Escaping          │           │ (HTTP 422
+           │  • Jake's Resume Template      │           ▼  ONE_PAGE_CONSTRAINT)
+           │  • 1-Page Constraint Loop      │        REJECT
+           └───────────────┬────────────────┘
+                           │ PASS (Exactly 1 Page)
+                           ▼
+           ┌────────────────────────────────┐
+ 12-14     │  ATS SIMULATION & PERSISTENCE  │
+           │  • 8-Dimension ATS Evaluation  │
+           │  • Audit Trail Logging         │
+           │  • Frozen Immutable Snapshot   │
+           │  • Granular Stage Telemetry    │
+           └────────────────────────────────┘
 ```
 
 ---
 
 ## 🛡️ Non-Negotiable Core Guarantees
 
-1. **Master Profile = Source of Truth**: AI may analyze, rank, rewrite, and optimize wording, but can **never** invent candidate metrics, technologies, companies, dates, or responsibilities.
-2. **Backend Verification = Final Authority**: Verification is enforced server-side right before LaTeX rendering. Frontend verification state is untrusted.
-3. **No Hallucination via V2 Features**: Multi-provider comparison, Consensus mode, Bullet Library, Resume Profiles, and ATS Simulator are strictly barred from fabricating facts. If a JD asks for AWS and candidate has no AWS in Master Profile, it is transparently labeled `Missing: No verified Master Profile evidence`.
-4. **Deterministic Jake Template**: AI never generates arbitrary LaTeX. Output is deterministically generated from structured JSON into the authoritative Jake's Resume LaTeX template.
-5. **One-Page Constraint**: 5-pass optimization loop. If overflow persists beyond 5 passes, generation fails rather than silently yielding multiple pages.
-6. **Immutable Version Snapshots**: Old resumes are stored as complete frozen snapshots and never altered when the Master Profile or AI models change.
+1. **Master Profile = Single Source of Truth**: AI models may analyze, rank, and rewrite wording, but can **never** invent candidate metrics, technologies, companies, dates, or responsibilities.
+2. **Backend Verification = Final Authority**: Verification is enforced server-side right before LaTeX rendering (`STAGE_05_VERIFICATION_GATE`). Frontend verification state is untrusted. Any unresolved claim halts generation with HTTP 422.
+3. **AI Never Writes LaTeX**: Dynamic candidate data is formatted into structured JSON and deterministically merged into Jake's Resume LaTeX template with comprehensive special-character escaping.
+4. **No Silent Heuristic Fallbacks**: When an external AI provider fails or lacks API keys, an explicit error contract is returned. Heuristic mode is only used when explicitly requested.
+5. **One-Page Constraint**: The 60-line space budgeter and multi-pass typography optimizer guarantee a single-page output. If budget ceiling is mathematically impossible, generation fails cleanly rather than producing multi-page overflow.
+6. **Immutable Version Snapshots**: Resumes are persisted as complete, frozen `ResumeVersion` snapshots and never mutate when profile data or models update.
 
 ---
 
-## 🚀 Key V2 Features
+## 🚀 Key Architectural Modules
 
-### 1. Multi-Provider Comparison
-- Compare 2+ AI providers concurrently (**OpenAI**, **Anthropic Claude**, **Google Gemini**, **Heuristic**).
-- Honest error handling: If an API key is missing or a provider fails, transparent error contracts are returned without silent heuristic fallbacks.
-- Normalized comparison model detects cross-provider agreement, provider-specific findings, and conflicts.
+### 1. Relevance-Based Content Selection (`modules/selection`)
+- **Pure Relevance Scorer**: Differentiates technical vs irrelevant roles, degree vs secondary school boards, and core vs peripheral certifications.
+- **Space Budget Calculator**: Proactively budgets line items to fit Jake's Resume 60-line ceiling (Header: 4, Education: 4, Skills: 5, Experience: 24, Projects: 18).
+- **Invariants**: Candidate's current/most recent technical role and university degree are **never dropped**.
 
-### 2. Consensus Mode
-- Independent execution across selected providers with normalized output aggregation.
-- Calculates **Provider Agreement Confidence**: High (3/3), Medium (2/3), Low (1/3).
-- Fails honestly if fewer than 2 providers succeed.
-- Never creates candidate facts; consensus only evaluates JD requirement relevance.
+### 2. Hardened Verification Engine (`modules/verification`)
+- **Modular Technical Vocabulary**: Clean JSON vocabulary pools for languages, frameworks, databases, cloud, data engineering, developer tools, verb ladders, and architectural capabilities.
+- **Boundary-Safe Token Regex**: Regex patterns safely match trailing symbols (`C++`, `C#`, `.NET`, `Node.js`, `CI/CD`) while preventing false-positive single-letter collisions (`C`, `R`, `Go`).
+- **Composite Metric Unit Validation**: Verifies numbers and units together (`{ value: 40, unit: "%" }`), preventing unit-swapping vulnerabilities (e.g. 40% -> 40ms).
+- **Verb Ownership Ladder**: Enforces 4 tiers of responsibility (`Level 1 Support`, `Level 2 Execution`, `Level 3 Architecture`, `Level 4 Leadership`). Escalating a support verb to an architectural verb triggers `requires_user_confirmation`.
+- **Specialized Capability Checks**: Validates distributed systems techniques (zero-downtime, sharding, key rotation) against ground truth facts.
 
-### 3. Resume Version History & Diff
-- Every generated resume is stored as an immutable `ResumeVersion` snapshot preserving the full pipeline state.
-- Side-by-side version diffing (`v1 ↔ v2`) highlighting added skills, removed skills, changed bullets, project ordering shifts, ATS deltas, and regression warnings.
+### 3. AI Writing Quality & Prompt Registry (`modules/ai`)
+- **Prompt Registry (`PromptRegistry`)**: Centralized semantic prompt versioning (`V2.1.0`), audit changelogs, and task-specific temperature configurations.
+- **Executive Resume Formula**: Enforces `[Verb] + [Implementation] + [Scale] + [Outcome]` for every optimized bullet point.
+- **Banned Clichés**: Eliminates filler phrases ("worked on", "helped with", "responsible for", "team player").
+- **Provenance Tracking**: Bullets track source evidence IDs, technologies used, metrics used, and addressed JD requirements.
 
-### 4. JD ↔ Resume Diff (Coverage)
-- Transparent 6-factor requirement weighting: Required Technical Skills (35%), Responsibilities (25%), Preferred Skills (15%), Domain Knowledge (10%), Tools/Platforms (10%), Soft Skills (5%).
-- Strict evidence-aware categorization: `Strong`, `Partial`, `Weak`, `Missing`, `Unsupported`.
-
-### 5. ATS Simulator
-- 8-category evaluation breakdown: Keyword Coverage, Required Skill Coverage, Responsibility Coverage, Role Alignment, Project Relevance, Evidence Strength, Resume Structure, Length/Page Budget.
-- Differentiates between missing important terms and terms intentionally excluded due to lack of Master Profile evidence.
-- ATS regression detection warning when scores drop significantly.
-
-### 6. Reusable Bullet Library
-- Search and filter approved bullets by technology, domain, and verified status.
-- Source evidence tracking: If underlying Master Profile evidence is deleted or edited, dependent bullets automatically transition to `needs_reverification`.
-
-### 7. Multiple Resume Profiles
-- Targeted presentation strategies (e.g. Backend Engineering, Frontend, Data, Platform) controlling project selection weights, section order, and role keywords.
-- Versioned independently with complete historical snapshot retention.
-
-### 8. Manual Overrides & Locking
-- Explicit user project lock (`🔒 Locked by user`) guaranteeing project inclusion and preventing AI from overriding user decisions.
-
-### 9. Resume Import → Master Profile Bootstrap
-- Upload existing **PDF** or **DOCX** resumes to populate the Master Profile without tedious manual data entry.
-- **Untrusted Input Guarantee**: Uploaded resume is treated as unverified draft data (`IMPORT_DRAFT`). The Master Profile is never mutated automatically.
-- **Dual-Layer Extraction**: Hardened deterministic regex extraction for high-confidence primitives (email, phone, URLs, CGPA) + structured AI entity mapping for 8 sections.
-- **Prompt Injection Defense**: Extraction prompts enforce strict data-vs-instruction separation.
-- **Anti-Hallucination Gate**: Drops unverified technologies or metrics absent from the source document.
-- **Conflict & Duplicate Detection**: Automatically compares 8 sections against ground truth, offering granular resolution actions (`Keep Existing`, `Replace`, `Merge`, `Keep Both`).
-- **Full Provenance**: Confirmed facts generate `VerifiedClaim` records linking directly to the source `ResumeImport` audit entry.
+### 4. Deterministic Pipeline Orchestrator (`modules/pipeline`)
+- **Pipeline Orchestrator (`ResumePipelineOrchestrator`)**: Encapsulates the 14-stage tailoring workflow into a modular, clean class.
+- **Stage-Level Telemetry (`PipelineTelemetryItem`)**: Tracks millisecond durations and execution statuses for every stage.
+- **Streamlined Service Layer**: `jobs.service.ts` refactored from 1,176 lines to 335 lines, eliminating monolithic bloat.
 
 ---
 
@@ -136,9 +114,9 @@ Production-grade full-stack platform for automated, zero-hallucination resume ta
 
 - **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons
 - **Backend**: Node.js, Express, TypeScript, Prisma ORM, Multer, `pdf-parse`, `mammoth`
-- **Database**: SQLite (local default) / PostgreSQL compatible
-- **AI Providers**: Google Gemini SDK (`@google/generative-ai`), OpenAI SDK (`openai`), Anthropic SDK (`@anthropic-ai/sdk`), deterministic heuristic engine
-- **LaTeX Compiler**: Tectonic 0.17.0 (`bin/tectonic.exe`) with `pdflatex` fallback
+- **Database**: SQLite (default local development) / PostgreSQL compatible
+- **AI Providers**: Google Gemini (`@google/generative-ai`), OpenAI (`openai`), Anthropic Claude (`@anthropic-ai/sdk`), deterministic heuristic engine
+- **LaTeX Engine**: Tectonic 0.17.0 (`bin/tectonic.exe`) with `pdflatex` fallback
 
 ---
 
@@ -154,7 +132,7 @@ Copy `.env.example` to `.env` in `apps/server`:
 ```bash
 cp apps/server/.env.example apps/server/.env
 ```
-Ensure API keys are set for your chosen AI providers. If left blank, Heuristic mode is always available.
+Ensure API keys are configured for desired providers. If omitted, Heuristic mode is always fully functional.
 
 ### 3. Initialize Database
 ```bash
@@ -167,14 +145,33 @@ cd ../..
 ```bash
 npm run dev
 ```
-Client: `http://localhost:5173` | Server: `http://localhost:5000`
+- Client: `http://localhost:5173`
+- Server: `http://localhost:5000`
 
 ### 5. Run Test Suite
 ```bash
 cd apps/server
 npm test
 ```
-Executes all 72 automated critical tests (29 V1 tests + 20 V2 expansion tests + 23 Resume Import & Security tests).
+Executes all automated test suites sequentially:
+- V1 Baseline Suite
+- V2 System Expansion Suite
+- Resume Import & Security Suite
+- V2.1 Product Hardening Suite
+- V2.2 Quality Remediation & Golden Benchmark Suite
+- Phase 1 Relevance-Based Content Selection Suite
+- Phase 2 Hardened Verification Engine Suite
+- Phase 3 AI Quality & Prompt Versioning Suite
+- Phase 4 Pipeline Orchestrator & Telemetry Suite
+
+### 6. Build Production Bundles
+```bash
+# Server
+cd apps/server && npm run build
+
+# Client
+cd apps/client && npm run build
+```
 
 ---
 

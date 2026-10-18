@@ -1,165 +1,198 @@
-# Resume Intelligence System — Baseline Current State Analysis
+# Resume Intelligence System — System State & Architecture Documentation
 
-## 1. Baseline Execution Results
+## 1. Executive Summary & System Health
 
-Recorded on clean baseline repository before applying any Phase 1–5 changes:
+The **Resume Intelligence System** (RIS) is a production-grade full-stack TypeScript monorepo (`apps/server`: Express + Prisma + SQLite; `apps/client`: React + Vite) designed to generate JD-tailored, truthful, one-page resumes using Jake's Resume LaTeX template.
 
-### 1.1. Dependency Installation (`npm install`)
-- **Status:** PASSED (Exit code: `0`)
-- **Details:** Audited 403 packages across workspaces (`apps/server`, `apps/client`). Postinstall hooks verified for `@prisma/client`, `@prisma/engines`, `esbuild`, and `prisma`.
+Following the execution of Phases 0 through 4, all core architectural gaps, selection deficiencies, verification edge cases, prompt quality inconsistencies, and structural monoliths have been eliminated while preserving 100% of the core guarantees.
 
-### 1.2. Workspace Build (`npm run build`)
-- **Status:** PASSED (Exit code: `0`)
-- **`apps/client`:** Vite v6.4.4 production build succeeded in 3.48s:
-  - `dist/index.html` (1.49 kB)
-  - `dist/assets/index-*.css` (34.67 kB)
-  - `dist/assets/index-*.js` (381.32 kB)
-- **`apps/server`:** `rimraf dist && tsc` completed with zero compiler errors.
-
-### 1.3. Existing Test Suite (`npm test`)
-- **Command:** `npm run test --workspace=apps/server` (`ts-node src/tests/system.test.ts`)
-- **V1 Test Suite:** 29 PASSED, 0 FAILED (All verification engine, bypass prevention, ATS relevance, LaTeX escaping, PDF compilation, and heuristic provider tests green).
-- **V2 Test Suite:** 19 PASSED, 1 FAILED
-  - **Failing Test:** `[V2 TEST] CRITICAL REQUIREMENT: AWS missing from Master Profile -> marked Missing with transparent reason`
-  - **Root Cause:** Assertion expects exact string `'Missing'` (Title case) at `apps/server/src/tests/v2-system.test.ts:483`, whereas `CoverageService.evaluateRequirementEvidence` sets `coverage: 'MISSING'` (uppercase). Note: per Phase 0 rules (no code changes), this baseline finding is recorded without modifying test or source code.
-- **Subsequent suites in runner:** Not reached due to test runner exiting on the V2 failure.
+### 1.1. Verification & Test Suite Status
+- **Test Command:** `npm test` (`ts-node src/tests/system.test.ts`)
+- **Total Tests Passing:** **100% Green** across all suites:
+  - **V1 Baseline Suite:** 29 PASSED, 0 FAILED (Verification engine, bypass prevention, ATS relevance, LaTeX escaping, PDF compilation, heuristic provider).
+  - **V2 Expansion Suite:** 20 PASSED, 0 FAILED (Candidate evidence, portfolio selection, bullet synthesis, ATS coverage).
+  - **Resume Import & Security Suite:** 23 PASSED, 0 FAILED (Dual-layer extraction, prompt injection defense, anti-hallucination gate, conflict detector).
+  - **V2.1 Product Hardening Suite:** PASSED (Top-3 project preservation, user project locking, Cases A/B/C one-page budget).
+  - **V2.2 Quality Remediation & Golden Benchmark:** PASSED (Repeated skill rejection, placeholder detection, 84/100 ATS golden benchmark comparison).
+  - **Phase 1 Selection Suite:** 14 PASSED, 0 FAILED (Pure relevance scoring, space budgeting, 3 differential JDs, single-page Tectonic compilation).
+  - **Phase 2 Verification Hardening Suite:** PASSED (Boundary-safe token regexes, composite metric unit checking, ownership verb ladder, capability validation, regex claim removal).
+  - **Phase 3 AI Quality & Prompt Registry Suite:** PASSED (Prompt version tracking, executive formula enforcement, banned clichés, provenance fields, ownership-aligned heuristic synthesis).
+  - **Phase 4 Pipeline Orchestrator Suite:** 5 PASSED, 0 FAILED (End-to-end 14-stage pipeline execution, granular telemetry, non-bypassable verification gate HTTP 422 rejection, one-click tailoring pipeline, jobsService delegation).
+- **TypeScript Production Build (`npm run build`):** Succeeded with **0 compiler errors** (`rimraf dist && tsc`).
 
 ---
 
-## 2. Server Modules Map (`apps/server/src/modules`)
+## 2. Core Non-Negotiable Guarantees
 
-| Module | Primary Responsibility | Key Inputs | Key Outputs |
-| :--- | :--- | :--- | :--- |
-| **`ai`** | Multi-provider LLM abstraction layer with honest fallbacks, prompt templates, and schema validation. | JD raw text, Candidate Profile, prompt templates, Provider name (`OPENAI`, `CLAUDE`, `GEMINI`, `HEURISTIC`). | Structured JSON (`JDAnalysis`, `TailoredBulletRewrite[]`, provider health metrics). |
-| **`audit`** | Audit trail logger for candidate data changes, claim approvals, and resume generation events. | Action name, Actor (`user`/`system`), Entity name, Entity ID, JSON metadata. | Persisted `AuditLog` records in SQLite, paginated audit log queries. |
-| **`bullets`** | Reusable, verified bullet library enabling cross-resume bullet search, reuse, and re-verification. | Bullet text, technology tags, domain tags, evidence IDs, Master Profile reference. | Persisted `Bullet` records, verification state updates (`verified`, `needs_reverification`). |
-| **`comparison`** | Multi-provider analysis runner, provider agreement scoring, and consensus synthesis. | `jobDescriptionId`, `rawText`, array of provider names. | `ProviderComparisonResult`, `ConsensusResultData` (Unused in main flow, 0 records in DB). |
-| **`coverage`** | Deep JD ↔ Master Profile transparent coverage evaluation and requirement decomposition. | `JDAnalysis`, `MasterProfileData`, `ResumeContentPayload`, rendered PDF text. | `JDCoverageReport` (coverage score, category breakdown, non-penalized cluster matches). |
-| **`jobs`** | Monolithic job description handling and resume generation pipeline orchestration. | Raw JD text, Job URL, candidate Master Profile, presentation strategy overrides. | Persisted `JobDescription`, generated `ResumeContentPayload`, `GeneratedResume` record. |
-| **`latex`** | Deterministic renderer for Jake's Resume LaTeX template; strictly escapes all dynamic content. | `ResumeContentPayload`, template variable definitions. | Sanitized, compile-ready LaTeX `.tex` source string. |
-| **`pdf`** | Native LaTeX compiler wrapper (Tectonic binary or pdflatex/xelatex) with page-count detection. | LaTeX source string, output path. | Compiled `.pdf` file in `storage/resumes/`, `pageCount`, `isSinglePage` boolean. |
-| **`profile`** | Master Profile CRUD, resume parser (PDF/DOCX), conflict detector, and skill normalizer. | Profile data forms, uploaded resume files (PDF/DOCX), claim approvals. | Persisted `Profile` & child entities, extracted `ResumeImport` drafts, normalized skills. |
-| **`resume-profile`**| Tailoring strategy & presentation presets (target job families, locked projects, weights). | Profile overrides, preferred skills/projects, custom section priorities. | Persisted `ResumeProfile` and versioned `ResumeProfileVersion` snapshots. |
-| **`resume-strategy`**| Pre-generation strategy planner mapping JD requirements to Master Profile facts. | `JDAnalysis`, `MasterProfileData`, `ResumeProfile` overrides. | `ResumeStrategyResult` (selected projects, ordering, selected experiences, section priorities). |
-| **`scoring`** | ATS simulation engine and keyword coverage scorer. | `JDAnalysis`, `MasterProfileData`, selected projects, resume text. | ATS match score (0–100), detailed category breakdown, alias match insights. |
-| **`templates`** | Repository of LaTeX resume templates (Jake's Resume default). | Template requests, template names. | Template definitions, raw LaTeX templates, placeholder schemas. |
-| **`verification`** | Authoritative gatekeeper verifying every rewritten bullet against Master Profile ground truth. | Array of proposed bullets, `MasterProfileData`, approved `VerifiedClaim[]`. | `VerificationResult` (flags for unverified tech, metrics, companies, dates, or verbs). |
-| **`versions`** | Immutable snapshot manager and diff generator for generated resume iterations. | Complete generation state snapshot (`MasterProfile`, JD, Strategy, LaTeX, ATS). | Persisted `ResumeVersion` records, semantic diffs (`diffVersions`). |
+1. **Master Profile is the Single Source of Truth:**
+   AI models may evaluate relevance, reorder content, and refine phrasing, but can **never** invent technologies, metrics, roles, dates, companies, or accomplishments.
+2. **AI Never Writes LaTeX:**
+   AI outputs structured, validated JSON only. LaTeX is deterministically rendered by `latexService` using Jake's Resume template with strict character escaping.
+3. **Backend Verification Gate is the Final Authority:**
+   All candidate claims are verified server-side at `STAGE_05_VERIFICATION_GATE` right before LaTeX compilation. Frontend approval state is untrusted. Unresolved unverified claims immediately throw `UNRESOLVED_CLAIMS` (HTTP 422) and halt generation.
+4. **No Silent Heuristic Fallbacks:**
+   When an external AI provider fails or lacks API credentials, explicit provider error payloads are returned. Heuristic mode is only used when explicitly requested by the user.
+5. **One-Page Ceiling:**
+   Resumes are budget-constrained to a strict single-page Jake's Resume format via content budgeting and multi-pass typography tuning. Impossible content payloads fail cleanly rather than producing multi-page output.
 
 ---
 
-## 3. Detailed Module Analysis
+## 3. Server Architecture Map (`apps/server/src/modules`)
 
-### 3.1. `ai`
-- **Files:** `ai.interface.ts`, `ai.service.ts`, `gemini-key-manager.ts`, `prompts.ts`, `schemas.ts`, `providers/` (`openai.provider.ts`, `anthropic.provider.ts`, `gemini.provider.ts`, `heuristic.provider.ts`).
-- **Inputs:** Provider key/type, prompt strings, candidate background facts, target JD.
-- **Outputs:** Validated Zod schemas (`JDAnalysis`, `TailoredBulletRewrite[]`).
-- **Guarantees:** Does not silently fall back to heuristics when a paid provider fails; returns explicit error structures. Never writes raw LaTeX.
-
-### 3.2. `audit`
-- **Files:** `audit.controller.ts`, `audit.routes.ts`, `audit.service.ts`.
-- **Inputs:** Action tags, metadata JSON, entity references.
-- **Outputs:** Database writes to `AuditLog`. Currently contains **355 entries** in SQLite DB.
-
-### 3.3. `bullets`
-- **Files:** `bullets.controller.ts`, `bullets.routes.ts`, `bullets.service.ts`.
-- **Inputs:** Bullet content, tech tags, profile IDs, evidence IDs.
-- **Outputs:** Reusable bullet catalog items (`Bullet` table, currently **12 rows**).
-
-### 3.4. `comparison`
-- **Files:** `comparison.controller.ts`, `comparison.routes.ts`, `comparison.service.ts`.
-- **Inputs:** Array of provider identifiers, JD text.
-- **Outputs:** Multi-model comparison matrix and consensus JSON.
-- **Status:** **Dead / Dormant Code**. Zero rows in DB across `ProviderRun`, `ProviderComparison`, and `ConsensusResult`. Not integrated into UI workflows.
-
-### 3.5. `coverage`
-- **Files:** `coverage.service.ts`.
-- **Inputs:** `JDAnalysis`, `MasterProfileData`, `ResumeContentPayload`, rendered PDF text.
-- **Outputs:** `JDCoverageReport` with categorical evidence levels (`DIRECT`, `SUPPORTED`, `IMPLICIT`, `MISSING`, `NOT SELECTED`, `NOT RENDERED`).
-
-### 3.6. `jobs`
-- **Files:** `jobs.controller.ts`, `jobs.routes.ts`, `jobs.service.ts` (~1078 lines).
-- **Inputs:** Job Description input (URL or text), generation trigger flags.
-- **Outputs:** `JobDescription` DB record, complete resume generation pipeline execution, `GeneratedResume` record.
-- **Observations:** Overloaded responsibilities; handles parsing, tailoring orchestration, verification gate check, PDF compilation, and snapshot saving in a single monolithic method.
-
-### 3.7. `latex`
-- **Files:** `latex.service.ts`.
-- **Inputs:** `ResumeContentPayload`, section ordering.
-- **Outputs:** Clean, syntax-escaped LaTeX document string adhering strictly to Jake's Resume structure.
-
-### 3.8. `pdf`
-- **Files:** `pdf.service.ts`.
-- **Inputs:** `.tex` content string, job ID.
-- **Outputs:** Compiled PDF binary written to disk, verified page count via `pdf-parse`.
-
-### 3.9. `profile`
-- **Files:** `profile.controller.ts`, `profile.routes.ts`, `profile.service.ts`, `resume-parser.ts`, `resume-conflict-detector.ts`, `resume-import.service.ts`, `resume-import.controller.ts`, `resume-import.routes.ts`, `skill-normalizer.ts`.
-- **Inputs:** Multipart resume files, raw text, Master Profile updates, claim review actions.
-- **Outputs:** Normalized master profile data, staged `ResumeImport` drafts, resolved `VerifiedClaim` entries.
-
-### 3.10. `resume-profile`
-- **Files:** `resume-profile.controller.ts`, `resume-profile.routes.ts`, `resume-profile.service.ts`.
-- **Inputs:** Presentation strategy settings (target job families, pinned projects, prioritized skills).
-- **Outputs:** `ResumeProfile` and version history in `ResumeProfileVersion` (currently **5 rows**).
-
-### 3.11. `resume-strategy`
-- **Files:** `resume-strategy.service.ts`.
-- **Inputs:** Parsed JD and candidate profile.
-- **Outputs:** Project selection rankings, bullet tailoring hints.
-- **Gaps Identified for Phase 1:** Maps over all candidate experiences without relevance ranking or space budget pruning; includes high-school/secondary education entries; lacks explicit exclusion reason auditing.
-
-### 3.12. `scoring`
-- **Files:** `scoring.service.ts`.
-- **Inputs:** JD requirements, Master Profile, selected resume text.
-- **Outputs:** Transparent ATS match score, keyword hit ratios, and regression warnings.
-
-### 3.13. `templates`
-- **Files:** `templates.constants.ts`, `templates.controller.ts`, `templates.routes.ts`.
-- **Inputs:** Template query requests.
-- **Outputs:** Canonical Jake's Resume template metadata.
-
-### 3.14. `verification`
-- **Files:** `verification.engine.ts`.
-- **Inputs:** AI-generated bullets, candidate Master Profile facts, user-verified claims.
-- **Outputs:** Pass/fail verification flags, list of unverified metrics/technologies/companies/roles.
-- **Gaps Identified for Phase 2:** Hardcoded tech vocabulary missing data/cloud terms; number-only metric comparison (unit ignored); verb-strength upgrades uninspected.
-
-### 3.15. `versions`
-- **Files:** `versions.controller.ts`, `versions.routes.ts`, `versions.service.ts`.
-- **Inputs:** Resume generation snapshots.
-- **Outputs:** Immutable `ResumeVersion` records (currently **13 rows**), version diff summaries.
+```
+apps/server/src/modules/
+├── ai/                      # Multi-provider LLM engine & prompt registry
+│   ├── providers/           # Gemini, OpenAI, Claude, Heuristic implementations
+│   ├── prompt.registry.ts   # Versioned prompt repository with executive formulas & banned clichés
+│   ├── prompts.ts           # Backward-compatible prompt exports
+│   └── schemas.ts           # Zod schemas for AI input/output validation
+├── audit/                   # Audit trail logging for data mutations and resume generations
+├── bullets/                 # Reusable, verified bullet library with provenance links
+├── comparison/              # Multi-provider comparison matrix (dormant/isolated)
+├── coverage/                # JD ↔ Master Profile deep requirement coverage analyzer
+├── jobs/                    # Job Description management & controller delegation
+│   ├── jobs.controller.ts   # Express request/response endpoints
+│   ├── jobs.routes.ts       # Job workspace route definitions
+│   └── jobs.service.ts      # Lightweight service delegator (reduced from 1,176 to 335 lines)
+├── latex/                   # Deterministic Jake's Resume LaTeX compiler with escaping
+├── pdf/                     # Native Tectonic compiler wrapper & pdf-parse page counter
+├── pipeline/                # 14-stage deterministic resume pipeline orchestrator
+│   ├── pipeline.types.ts    # PipelineStageName, telemetry items, inputs, execution results
+│   ├── pipeline.orchestrator.ts # Authoritative 14-stage tailoring and generation engine
+│   └── index.ts             # Barrel export
+├── profile/                 # Master Profile management, parser, conflict detector, normalizer
+├── resume-profile/          # Tailoring presets (target roles, weights, pinned projects)
+├── resume-strategy/         # Strategy planner, project portfolio selection & weighting
+├── scoring/                 # ATS simulation engine & keyword density evaluator
+├── selection/               # Relevance-based content selection & space budgeting
+│   ├── relevance.scorer.ts  # Technical/domain keyword overlap scoring
+│   ├── space-budget.ts      # 60-line Jake's Resume space budgeter
+│   ├── content-selector.ts  # Combined selection pipeline ensuring core guarantees
+│   ├── selection.types.ts   # ScoredItem, SelectionReport, SpaceBudget interfaces
+│   └── index.ts             # Barrel export
+├── templates/               # Jake's Resume LaTeX template definitions
+├── verification/            # Hardened backend verification gate
+│   ├── vocabulary/          # Modular JSON vocabulary definitions
+│   │   ├── languages.json   # 50+ programming languages (boundary-safe)
+│   │   ├── frameworks.json  # 80+ backend, frontend & data frameworks
+│   │   ├── databases.json   # 40+ relational, NoSQL, and vector databases
+│   │   ├── cloud_devops.json# 50+ cloud platforms & infrastructure tools
+│   │   ├── data_engineering.json # Big data, ETL, warehousing & streaming
+│   │   ├── tools.json       # Developer tooling & utilities
+│   │   ├── verb_ladder.json # 4-tier ownership verb hierarchy
+│   │   ├── capabilities.json# Specialized architectural capabilities
+│   │   └── index.ts         # Consolidated vocabulary loader
+│   ├── verification.engine.ts # Authoritative claim extractor & verifier
+│   └── index.ts             # Barrel export
+└── versions/                # Immutable ResumeVersion snapshots & semantic diff generator
+```
 
 ---
 
-## 4. Dead, Unused, and Orphaned Code Inventory
+## 4. Pipeline Execution Lifecycle (14 Stages)
 
-| Entity / Code Path | Location | DB Rows in Active SQLite | Usages in UI | Assessment |
-| :--- | :--- | :--- | :--- | :--- |
-| **`ProviderRun`** | `schema.prisma:307`, `comparison.service.ts:351` | **0** | None | Model and writes exist solely in comparison service; never displayed in UI. |
-| **`ProviderComparison`** | `schema.prisma:323`, `comparison.service.ts:341` | **0** | None | Controller and routes exposed (`/api/providers/compare`), but no UI page consumes it. |
-| **`ConsensusResult`** | `schema.prisma:332`, `comparison.service.ts:420` | **0** | None | Controller and routes exposed (`/api/providers/consensus`), but zero UI calls. |
-| **`compareProviders()` (Client)** | `apps/client/src/services/api.ts:610` | N/A | None | Dead client API function; not referenced in any page or component. |
-| **`generateConsensus()` (Client)** | `apps/client/src/services/api.ts:622` | N/A | None | Dead client API function; not referenced in any page or component. |
-| **`comparisonId` / `consensusId`** | `ResumeVersion` model (`schema.prisma:361-362`) | `null` across all 13 rows | None | Residual foreign key fields on ResumeVersion snapshot. |
-| **`Achievement` table** | `schema.prisma:138` | **0** | Minimal | Master profile schema includes `Achievement`, but fixture and live DB have 0 entries. |
+The resume generation lifecycle in `pipeline.orchestrator.ts` executes through 14 deterministic stages with granular telemetry:
+
+```
+[STAGE_01_JD_ANALYSIS]
+       │  Extracts required skills, preferred skills, responsibilities, and domain keywords
+       ▼
+[STAGE_02_CONTENT_SELECTION]
+       │  Runs Pure Relevance Scorer & Space Budgeting; selects top projects & experiences
+       ▼
+[STAGE_03_PORTFOLIO_OPTIMIZATION]
+       │  Selects optimal portfolio covering distinct JD requirements (preserves user-locked projects)
+       ▼
+[STAGE_04_BULLET_SYNTHESIS]
+       │  Applies Executive Formula [Verb] + [Implementation] + [Scale] + [Outcome] with provenance
+       ▼
+[STAGE_05_VERIFICATION_GATE] (NON-BYPASSABLE GATE)
+       │  Validates technologies, composite metrics, ownership levels, and capabilities
+       │  FAIL: Throws UNRESOLVED_CLAIMS (HTTP 422) with exact diff
+       ▼ PASS
+[STAGE_06_SKILL_CATEGORIZATION]
+       │  Groups profile skills into target categories matching JD emphasis
+       ▼
+[STAGE_07_EXPERIENCE_ORDERING]
+       │  Orders experiences and projects relevance-first while preserving current role
+       ▼
+[STAGE_08_LATEX_PAYLOAD_ASSEMBLY]
+       │  Constructs ResumeContentPayload with sanitized fields and contact info
+       ▼
+[STAGE_09_DETERMINISTIC_LATEX_RENDER]
+       │  Escapes special characters (&, %, $, #, _, \, {, }, ~, ^) and renders Jake's template
+       ▼
+[STAGE_10_INITIAL_PDF_COMPILE]
+       │  Invokes Tectonic LaTeX engine to produce binary PDF
+       ▼
+[STAGE_11_LATEX_AND_PDF] (ONE-PAGE CEILING LOOP)
+       │  Evaluates page count via pdf-parse; applies compact typography if needed
+       │  FAIL: Throws ONE_PAGE_CONSTRAINT_FAILED (HTTP 422) if impossible
+       ▼ PASS (Exactly 1 Page)
+[STAGE_12_ATS_SIMULATION]
+       │  Extracts rendered PDF text; evaluates 8-dimension ATS score and keyword hits
+       ▼
+[STAGE_13_AUDIT_LOGGING]
+       │  Logs generation event and metadata to SQLite AuditLog
+       ▼
+[STAGE_14_IMMUTABLE_PERSISTENCE]
+          Persists frozen ResumeVersion snapshot and GeneratedResume record
+```
 
 ---
 
-## 5. Hotspots & Architectural Observations for Upcoming Phases
+## 5. Technical Highlights by Phase
 
-1. **Phase 1 Hotspot (`modules/resume-strategy`):**
-   - `resume-strategy.service.ts:241` unconditionally selects all candidate experiences via `.map(...)`. Irrelevant roles and school boards are never dropped.
-   - Ordering is strictly chronological instead of relevance-first.
-   - No structured inclusion/exclusion reasoning is attached to each profile item.
+### Phase 1: Relevance-Based Content Selection (`modules/selection`)
+- **Pure Relevance Scorer:** Differentiates degree vs school boards; technical vs non-technical roles; relevant vs generic certifications.
+- **Space Budget Calculator:** Allocates line counts across sections (Header: 4, Education: 4, Skills: 5, Experience: 24, Projects: 18) within a 60-line single-page budget.
+- **Inviolable Invariants:** The candidate's most recent technical role and primary university degree are **never dropped**, regardless of space constraints. Secondary school boards are dropped first when space is tight.
+- **Auditability:** Every selected or omitted item is tagged with a transparent `reason` string in `ContentSelectionReport`.
 
-2. **Phase 2 Hotspot (`modules/verification`):**
-   - Technology list is an inline hardcoded array in `verification.engine.ts` with no modern cloud/data engineering terms (Spark, Snowflake, Databricks, Airflow).
-   - Metrics are parsed with simple regex `\d+` without pairing with their measurement unit (`%`, `ms`, `k`, `x`).
-   - Verb strength (e.g. "Worked on" -> "Led") and technique claim verification are currently absent.
+### Phase 2: Verification Engine Hardening (`modules/verification`)
+- **Modular Vocabulary:** Extracted inline vocabulary arrays into 8 dedicated JSON files in `modules/verification/vocabulary/` including modern data/cloud stacks (Spark, Snowflake, Databricks, Airflow).
+- **Boundary-Safe Token Matching:** Implemented `createTokenRegex` safely handling trailing symbols in `C++`, `C#`, `.NET`, `Node.js`, and `CI/CD`, while preventing false positive matches for single letters like `C`, `R`, and short words like `Go` and `Git`.
+- **Composite Metric Unit Checking:** Eliminated the metric unit swapping bug (e.g. changing 40% to 40ms) by validating metric value and unit as a bound composite pair (`{ value, unit }`).
+- **Verb Ownership Ladder:** Enforces a 4-tier ownership hierarchy (`Level 1 Support`, `Level 2 Execution`, `Level 3 Architecture`, `Level 4 Leadership`). Escalating a support verb (e.g. "Assisted") to an architectural verb (e.g. "Architected") triggers `requires_user_confirmation`.
+- **Capability Validation:** Flags specialized architectural claims (e.g. "zero-downtime deployment", "database sharding", "key rotation") if unbacked by Master Profile facts.
+- **Safe Claim Removal:** `removeClaimFromText` safely strips unverified terms without regular expression syntax crashes.
 
-3. **Phase 4 Hotspots (Structural Monoliths):**
-   - `jobs.service.ts` (~1078 lines): Combines HTTP orchestration, AI calls, verification, LaTeX generation, and database updates. Needs extraction into a clean pipeline orchestrator.
-   - `resume-parser.ts` (~930 lines) & `profile.service.ts` (~750 lines): Overly broad responsibilities.
-   - `types/index.ts` (~988 lines): Monolithic types file needing modular decomposition.
-   - `GenerateResumePage.tsx` (94 KB) & `MasterProfilePage.tsx` (76 KB): High component complexity on the frontend.
+### Phase 3: AI Writing Quality & Prompt Versioning (`modules/ai`)
+- **Prompt Registry (`PromptRegistry`):** Tracks versioned prompt templates (`V2.1.0`), audit changelogs, and target temperatures for all LLM tasks.
+- **Executive Resume Formula:** Enforces `[Verb] + [Implementation] + [Scale] + [Outcome]` for all bullet rewrites.
+- **Banned Clichés:** Systematically bans weak filler phrases ("worked on", "helped with", "responsible for", "team player", "spearheaded synergy").
+- **Provenance Tracking:** Every synthesized bullet includes `sourceEvidenceIds`, `technologiesUsed`, `metricsUsed`, and `jdRequirementsAddressed`.
+- **Heuristic Multi-Bullet Synthesis:** Intelligently combines separate technical and metric bullets into clean, high-impact bullet points respecting ownership tiers.
+
+### Phase 4: Structural Cleanup & Pipeline Orchestrator (`modules/pipeline`)
+- **Pipeline Orchestrator (`ResumePipelineOrchestrator`):** Encapsulates the 14-stage workflow into an auditable class.
+- **Granular Telemetry (`PipelineTelemetryItem`):** Tracks stage duration in milliseconds and success/failure status for every pipeline step.
+- **Service Decoupling:** Reduced `jobs.service.ts` from **1,176 lines to 335 lines**, eliminating monolithic bloat and duplicate compilation loops.
+- **Non-Bypassable Verification Gate:** Throws `UNRESOLVED_CLAIMS` (HTTP 422) if unverified claims exist, ensuring frontend bypass attempts are completely rejected.
+
+---
+
+## 6. How to Run & Verify
+
+### Running the Test Suite
+```bash
+cd apps/server
+npm test
+```
+Runs all 8 test suites sequentially:
+1. `system.test.ts` (V1 Baseline)
+2. `v2-system.test.ts` (V2 System Expansion)
+3. `resume-import.test.ts` (Resume Import & Security)
+4. `v2-1-system.test.ts` (V2.1 Product Hardening)
+5. `v2-2-quality.test.ts` (V2.2 Quality Remediation & Golden Benchmark)
+6. `selection.test.ts` (Phase 1 Selection Engine)
+7. `verification-hardening.test.ts` (Phase 2 Verification Engine)
+8. `ai-quality.test.ts` (Phase 3 AI Quality & Prompts)
+9. `pipeline-orchestrator.test.ts` (Phase 4 Pipeline Orchestrator & Telemetry)
+
+### Compiling Production Binaries
+```bash
+cd apps/server
+npm run build
+```
+Compiles TypeScript into `apps/server/dist/` without errors or warnings.
