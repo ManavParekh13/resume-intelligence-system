@@ -112,3 +112,14 @@ export interface SelectionResult {
   estimatedTotalLines: number;
   isSinglePageBudget: boolean;
 }
+
+export interface SelectorOptions {
+  budgetConfig?: Partial<SpaceBudgetConfig>;
+  thresholds?: Partial<SelectionThresholds>;
+  lockedProjectIds?: string[];
+  selectedProjectIds?: string[];
+  includeLeadership?: boolean;
+  includeCertifications?: boolean;
+  includeAchievements?: boolean;
+}
+

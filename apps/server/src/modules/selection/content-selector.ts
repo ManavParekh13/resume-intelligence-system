@@ -16,20 +16,15 @@ import {
   ScoredLeadership,
   ScoredCertification,
   ScoredSkill,
+  SelectorOptions,
 } from './selection.types';
 import { RelevanceScorer } from './relevance.scorer';
 import { DEFAULT_SPACE_BUDGET, DEFAULT_SELECTION_THRESHOLDS } from './space-budget';
-import { SkillNormalizer } from '../profile/skill-normalizer';
+import { selectEducationContent } from './content-selector.education';
+import { selectAncillaryContent } from './content-selector.ancillary';
+import { buildSelectionReport } from './content-selector.report';
 
-export interface SelectorOptions {
-  budgetConfig?: Partial<SpaceBudgetConfig>;
-  thresholds?: Partial<SelectionThresholds>;
-  lockedProjectIds?: string[];
-  selectedProjectIds?: string[];
-  includeLeadership?: boolean;
-  includeCertifications?: boolean;
-  includeAchievements?: boolean;
-}
+export { SelectorOptions };
 
 export class ContentSelector {
   /**
@@ -66,116 +61,17 @@ export class ContentSelector {
 
     const decisions: SelectionDecision[] = [];
 
-    // =========================================================================
-    // 1. EDUCATION SELECTION
-    // Guarantee: Always keep university/highest degree. Drop school boards when tight.
-    // =========================================================================
-    const rawEducations = profile.educations || [];
-    const scoredEducations = rawEducations.map(edu => RelevanceScorer.scoreEducation(edu, jd));
-    scoredEducations.sort(this.compareByRelevanceThenRecency);
-
-    // Identify primary degree
-    const degrees = scoredEducations.filter(e => e.isDegree);
-    const schoolBoards = scoredEducations.filter(e => e.isSchoolBoard);
-    const otherEdu = scoredEducations.filter(e => !e.isDegree && !e.isSchoolBoard);
-
-    const selectedEducationItems: ScoredEducation[] = [];
-    const omittedEducationDecisions: SelectionDecision[] = [];
-
-    // Highest degree is strictly guaranteed
-    if (degrees.length > 0) {
-      selectedEducationItems.push(degrees[0]);
-      decisions.push({
-        id: degrees[0].id,
-        title: degrees[0].title,
-        section: 'education',
-        status: 'selected',
-        score: degrees[0].score,
-        reason: degrees[0].reason || 'Highest university degree (guaranteed retention).',
-        isGuaranteed: true,
-      });
-
-      // Additional degrees if budget permits
-      for (let i = 1; i < degrees.length; i++) {
-        if (selectedEducationItems.length < budget.education.targetItems) {
-          selectedEducationItems.push(degrees[i]);
-          decisions.push({
-            id: degrees[i].id,
-            title: degrees[i].title,
-            section: 'education',
-            status: 'selected',
-            score: degrees[i].score,
-            reason: degrees[i].reason,
-          });
-        } else {
-          const dec: SelectionDecision = {
-            id: degrees[i].id,
-            title: degrees[i].title,
-            section: 'education',
-            status: 'omitted',
-            score: degrees[i].score,
-            reason: `Omitted for 1-page fit: highest degree (${degrees[0].title}) selected.`,
-            omissionCategory: 'page budget',
-          };
-          omittedEducationDecisions.push(dec);
-          decisions.push(dec);
-        }
-      }
-    } else if (rawEducations.length > 0) {
-      // Fallback: if no formal degree detected, keep the top education entry
-      selectedEducationItems.push(scoredEducations[0]);
-      decisions.push({
-        id: scoredEducations[0].id,
-        title: scoredEducations[0].title,
-        section: 'education',
-        status: 'selected',
-        score: scoredEducations[0].score,
-        reason: 'Most relevant educational credential (guaranteed retention).',
-        isGuaranteed: true,
-      });
-    }
-
-    // Secondary school boards (HSC/SSC/10th/12th): dropped when degree is present or budget is tight
-    for (const sb of schoolBoards) {
-      const dec: SelectionDecision = {
-        id: sb.id,
-        title: sb.title,
-        section: 'education',
-        status: 'omitted',
-        score: sb.score,
-        reason: `Omitted: secondary school-board education entry (${sb.title}) omitted to prioritize university degree within 1-page budget.`,
-        omissionCategory: 'school board omitted',
-      };
-      omittedEducationDecisions.push(dec);
-      decisions.push(dec);
-    }
-
-    // Other non-degree credentials
-    for (const oe of otherEdu) {
-      if (selectedEducationItems.length < budget.education.targetItems) {
-        selectedEducationItems.push(oe);
-        decisions.push({
-          id: oe.id,
-          title: oe.title,
-          section: 'education',
-          status: 'selected',
-          score: oe.score,
-          reason: oe.reason,
-        });
-      } else {
-        const dec: SelectionDecision = {
-          id: oe.id,
-          title: oe.title,
-          section: 'education',
-          status: 'omitted',
-          score: oe.score,
-          reason: 'Omitted for 1-page page budget.',
-          omissionCategory: 'page budget',
-        };
-        omittedEducationDecisions.push(dec);
-        decisions.push(dec);
-      }
-    }
+    // 1. Education selection
+    const {
+      selectedEducationItems,
+      omittedEducationDecisions,
+    } = selectEducationContent(
+      profile,
+      jd,
+      budget,
+      decisions,
+      this.compareByRelevanceThenRecency
+    );
 
     // =========================================================================
     // 2. EXPERIENCE SELECTION
@@ -370,329 +266,39 @@ export class ContentSelector {
 
     selectedProjectItems.sort(this.compareByRelevanceThenRecency);
 
-    // =========================================================================
-    // 4. LEADERSHIP (POR) & CERTIFICATION RANKING
-    // Rule: Relevant leadership MUST outrank generic certifications.
-    // =========================================================================
-    const rawLeadership = profile.leaderships || [];
-    const scoredLeadership = rawLeadership.map(por => RelevanceScorer.scoreLeadership(por, jd));
-    scoredLeadership.sort(this.compareByRelevanceThenRecency);
-
-    const rawCertifications = profile.certifications || [];
-    const scoredCertifications = rawCertifications.map(c => RelevanceScorer.scoreCertification(c, jd));
-    scoredCertifications.sort(this.compareByRelevanceThenRecency);
-
-    const selectedLeadershipItems: ScoredLeadership[] = [];
-    const omittedLeadershipDecisions: SelectionDecision[] = [];
-
-    const selectedCertItems: ScoredCertification[] = [];
-    const omittedCertDecisions: SelectionDecision[] = [];
-
-    // Include leadership if available and above threshold
-    const topLead = scoredLeadership.length > 0 ? scoredLeadership[0] : null;
-    const topCert = scoredCertifications.length > 0 ? scoredCertifications[0] : null;
-
-    const shouldIncludeLead = options.includeLeadership ?? (topLead !== null && topLead.score >= thresholds.leadershipMinScore);
-    if (shouldIncludeLead && topLead) {
-      selectedLeadershipItems.push(topLead);
-      decisions.push({
-        id: topLead.id,
-        title: topLead.title,
-        section: 'leadership',
-        status: 'selected',
-        score: topLead.score,
-        reason: topLead.reason || 'Verified institutional leadership role aligned with JD.',
-      });
-
-      // Omit remaining leadership roles to preserve 1-page fit
-      for (let i = 1; i < scoredLeadership.length; i++) {
-        const lead = scoredLeadership[i];
-        const dec: SelectionDecision = {
-          id: lead.id,
-          title: lead.title,
-          section: 'leadership',
-          status: 'omitted',
-          score: lead.score,
-          reason: `Omitted for 1-page budget: top role '${topLead.title}' selected.`,
-          omissionCategory: 'page budget',
-        };
-        omittedLeadershipDecisions.push(dec);
-        decisions.push(dec);
-      }
-    } else {
-      for (const lead of scoredLeadership) {
-        const dec: SelectionDecision = {
-          id: lead.id,
-          title: lead.title,
-          section: 'leadership',
-          status: 'omitted',
-          score: lead.score,
-          reason: 'Omitted: leadership section not selected or below threshold.',
-          omissionCategory: 'page budget',
-        };
-        omittedLeadershipDecisions.push(dec);
-        decisions.push(dec);
-      }
-    }
-
-    // Certifications: Only included if explicitly required by JD, highly relevant (>= 70), or user overridden.
-    // If leadership is present and budget is tight, generic certifications are omitted.
-    const hasExplicitCert = scoredCertifications.some(c => c.isExplicitlyRequired);
-    const shouldIncludeCert = options.includeCertifications ?? (
-      hasExplicitCert || (topCert !== null && topCert.score >= 70 && selectedLeadershipItems.length === 0)
+    // 4 & 5. Ancillary sections (Leadership, Certifications, Skills)
+    const {
+      selectedLeadershipItems,
+      omittedLeadershipDecisions,
+      selectedCertItems,
+      omittedCertDecisions,
+      normalizedSkills,
+      omittedSkillDecisions,
+    } = selectAncillaryContent(
+      profile,
+      jd,
+      options,
+      thresholds,
+      decisions,
+      this.compareByRelevanceThenRecency
     );
 
-    if (shouldIncludeCert && topCert) {
-      selectedCertItems.push(topCert);
-      decisions.push({
-        id: topCert.id,
-        title: topCert.title,
-        section: 'certifications',
-        status: 'selected',
-        score: topCert.score,
-        reason: topCert.reason,
-      });
-
-      for (let i = 1; i < scoredCertifications.length; i++) {
-        const cert = scoredCertifications[i];
-        const dec: SelectionDecision = {
-          id: cert.id,
-          title: cert.title,
-          section: 'certifications',
-          status: 'omitted',
-          score: cert.score,
-          reason: 'Omitted for 1-page budget.',
-          omissionCategory: 'page budget',
-        };
-        omittedCertDecisions.push(dec);
-        decisions.push(dec);
-      }
-    } else {
-      for (const cert of scoredCertifications) {
-        const isBudget = !cert.isExplicitlyRequired && cert.score >= 30;
-        const dec: SelectionDecision = {
-          id: cert.id,
-          title: cert.title,
-          section: 'certifications',
-          status: 'omitted',
-          score: cert.score,
-          reason: isBudget
-            ? `Omitted for page budget: relevant leadership and engineering projects prioritized over non-mandatory certifications.`
-            : `Omitted: lower direct relevance to target ${jd.role || 'engineering'} requirements.`,
-          omissionCategory: isBudget ? 'page budget' : 'below relevance threshold',
-        };
-        omittedCertDecisions.push(dec);
-        decisions.push(dec);
-      }
-    }
-
-    // =========================================================================
-    // 5. SKILLS SELECTION & RELEVANCE ORDERING
-    // Rule: Show ONLY skills in Master Profile, ordered by JD relevance.
-    // Remove skills irrelevant to the JD (e.g. design tools for data role) when space is tight.
-    // =========================================================================
-    const rawSkills = profile.skills || [];
-    const scoredSkills = rawSkills.map(s => RelevanceScorer.scoreSkill(s, jd));
-
-    // Group by normalized category
-    const skillsByCategoryMap: Record<string, ScoredSkill[]> = {};
-    for (const ss of scoredSkills) {
-      const cat = ss.category || 'Other';
-      if (!skillsByCategoryMap[cat]) skillsByCategoryMap[cat] = [];
-      skillsByCategoryMap[cat].push(ss);
-    }
-
-    const selectedSkillsByCategory: Record<string, string[]> = {};
-    const omittedSkillDecisions: SelectionDecision[] = [];
-
-    // Order skills within each category by relevance score descending
-    for (const [category, skillsList] of Object.entries(skillsByCategoryMap)) {
-      skillsList.sort((a, b) => b.score - a.score);
-
-      const keptSkills: string[] = [];
-      for (const s of skillsList) {
-        // Drop skills that are marked irrelevant to the role (e.g. score < 25)
-        if (s.score < thresholds.skillMinScore) {
-          const dec: SelectionDecision = {
-            id: s.id,
-            title: s.title,
-            section: 'skills',
-            status: 'omitted',
-            score: s.score,
-            reason: s.reason || `Omitted: skill '${s.title}' is irrelevant to target ${jd.role || 'role'} and dropped under space budget.`,
-            omissionCategory: 'irrelevant to role',
-          };
-          omittedSkillDecisions.push(dec);
-          decisions.push(dec);
-        } else {
-          keptSkills.push(s.title);
-          decisions.push({
-            id: s.id,
-            title: s.title,
-            section: 'skills',
-            status: 'selected',
-            score: s.score,
-            reason: s.reason,
-          });
-        }
-      }
-
-      if (keptSkills.length > 0) {
-        selectedSkillsByCategory[category] = keptSkills;
-      }
-    }
-
-    // Canonical normalization and deduplication
-    const normalizedSkills = SkillNormalizer.normalizeSkillsByCategory(selectedSkillsByCategory);
-
-    // =========================================================================
-    // 6. TOTAL LINE ESTIMATION & CONTENT SELECTION REPORT
-    // =========================================================================
-    let estimatedTotalLines = budget.personalInfoLines;
-
-    // Education lines
-    if (selectedEducationItems.length > 0) {
-      estimatedTotalLines += budget.education.headerLines + selectedEducationItems.length * budget.education.linesPerItem;
-    }
-
-    // Skills lines
-    const skillCategoryCount = Object.keys(normalizedSkills).length;
-    if (skillCategoryCount > 0) {
-      estimatedTotalLines += budget.skills.headerLines + skillCategoryCount * budget.skills.linesPerItem;
-    }
-
-    // Experience lines
-    if (selectedExperienceItems.length > 0) {
-      estimatedTotalLines += budget.experience.headerLines;
-      for (const exp of selectedExperienceItems) {
-        estimatedTotalLines += exp.estimatedLines;
-      }
-    }
-
-    // Project lines
-    if (selectedProjectItems.length > 0) {
-      estimatedTotalLines += budget.projects.headerLines;
-      for (const proj of selectedProjectItems) {
-        estimatedTotalLines += proj.estimatedLines;
-      }
-    }
-
-    // Leadership lines
-    if (selectedLeadershipItems.length > 0) {
-      estimatedTotalLines += budget.leadership.headerLines;
-      for (const lead of selectedLeadershipItems) {
-        estimatedTotalLines += lead.estimatedLines;
-      }
-    }
-
-    // Certifications lines
-    if (selectedCertItems.length > 0) {
-      estimatedTotalLines += budget.certifications.headerLines;
-      for (const cert of selectedCertItems) {
-        estimatedTotalLines += cert.estimatedLines;
-      }
-    }
-
-    const isSinglePageBudget = estimatedTotalLines <= budget.maxTotalLines;
-
-    // Convert into legacy/contract ContentSelectionReport for compatibility
-    const contentSelectionReport: ContentSelectionReport = {
-      selected: {
-        experience: selectedExperienceItems.map(e => ({
-          id: e.id,
-          title: e.title,
-          section: 'experience',
-          status: 'selected',
-          reason: e.reason,
-          relevanceScore: e.score,
-        })),
-        projects: selectedProjectItems.map(p => ({
-          id: p.id,
-          title: p.title,
-          section: 'projects',
-          status: 'selected',
-          reason: p.reason,
-          relevanceScore: p.score,
-        })),
-        leadership: selectedLeadershipItems.map(l => ({
-          id: l.id,
-          title: l.title,
-          section: 'leadership',
-          status: 'selected',
-          reason: l.reason,
-          relevanceScore: l.score,
-        })),
-        certifications: selectedCertItems.map(c => ({
-          id: c.id,
-          title: c.title,
-          section: 'certifications',
-          status: 'selected',
-          reason: c.reason,
-          relevanceScore: c.score,
-        })),
-      },
-      omitted: {
-        experience: omittedExperienceDecisions.map(d => ({
-          id: d.id,
-          title: d.title,
-          section: 'experience',
-          status: 'omitted',
-          reason: d.reason,
-          omissionCategory: (d.omissionCategory || 'page budget') as OmissionCategory,
-          relevanceScore: d.score,
-        })),
-        projects: omittedProjectDecisions.map(d => ({
-          id: d.id,
-          title: d.title,
-          section: 'projects',
-          status: 'omitted',
-          reason: d.reason,
-          omissionCategory: (d.omissionCategory || 'stronger alternative selected') as OmissionCategory,
-          relevanceScore: d.score,
-        })),
-        leadership: omittedLeadershipDecisions.map(d => ({
-          id: d.id,
-          title: d.title,
-          section: 'leadership',
-          status: 'omitted',
-          reason: d.reason,
-          omissionCategory: (d.omissionCategory || 'page budget') as OmissionCategory,
-          relevanceScore: d.score,
-        })),
-        certifications: omittedCertDecisions.map(d => ({
-          id: d.id,
-          title: d.title,
-          section: 'certifications',
-          status: 'omitted',
-          reason: d.reason,
-          omissionCategory: (d.omissionCategory || 'page budget') as OmissionCategory,
-          relevanceScore: d.score,
-        })),
-      },
-      porSelected: selectedLeadershipItems.length > 0,
-      certificationsSelected: selectedCertItems.length > 0,
-      summaryRationale: selectedLeadershipItems.length > 0
-        ? `Positions of Responsibility / Leadership prioritized over non-mandatory certifications for 1-page fit. Irrelevant experiences and school boards omitted.`
-        : `Relevance-optimized selection staying within 1-page budget (${Math.round(estimatedTotalLines)} estimated lines).`,
-    };
-
-    return {
-      selectedExperience: selectedExperienceItems.map(e => e.item),
-      omittedExperience: omittedExperienceDecisions,
-      selectedProjects: selectedProjectItems.map(p => p.item),
-      omittedProjects: omittedProjectDecisions,
-      selectedEducation: selectedEducationItems.map(e => e.item),
-      omittedEducation: omittedEducationDecisions,
-      selectedLeadership: selectedLeadershipItems.map(l => l.item),
-      omittedLeadership: omittedLeadershipDecisions,
-      selectedCertifications: selectedCertItems.map(c => c.item),
-      omittedCertifications: omittedCertDecisions,
-      selectedSkillsByCategory: normalizedSkills,
-      omittedSkills: omittedSkillDecisions,
+    // 6. Total line estimation and report generation
+    return buildSelectionReport({
+      budget,
+      selectedExperienceItems,
+      omittedExperienceDecisions,
+      selectedProjectItems,
+      omittedProjectDecisions,
+      selectedEducationItems,
+      omittedEducationDecisions,
+      selectedLeadershipItems,
+      omittedLeadershipDecisions,
+      selectedCertItems,
+      omittedCertDecisions,
+      normalizedSkills,
+      omittedSkillDecisions,
       decisions,
-      contentSelectionReport,
-      estimatedTotalLines,
-      isSinglePageBudget,
-    };
+    });
   }
 }
