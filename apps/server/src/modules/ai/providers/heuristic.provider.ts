@@ -134,22 +134,22 @@ export class HeuristicProvider implements IAIProvider {
   ): Promise<BulletOptimizationItem[]> {
     const results: BulletOptimizationItem[] = [];
 
-    // Verbs to elevate clarity and impact
+    // Verbs to elevate clarity and impact without triggering unverified ownership ladder jumps
     const verbMap: Record<string, string> = {
-      'worked on': 'Architected',
-      'helped create': 'Engineered',
+      'worked on': 'Contributed to',
+      'helped create': 'Contributed to development of',
       'built': 'Engineered',
       'made': 'Implemented',
       'created': 'Engineered and deployed',
       'wrote': 'Implemented',
-      'used': 'Leveraged',
+      'used': 'Employed',
       'assisted with': 'Contributed to',
       'did': 'Executed',
-      'responsible for': 'Orchestrated',
-      'handled': 'Orchestrated',
+      'responsible for': 'Implemented',
+      'handled': 'Executed',
       'improved': 'Optimized',
       'fixed': 'Resolved and enhanced',
-      'managed': 'Spearheaded',
+      'managed': 'Directed',
       'tested': 'Validated',
     };
 
@@ -176,17 +176,15 @@ export class HeuristicProvider implements IAIProvider {
           const techList = verificationEngine.extractTechnologies(bulletWithTech);
           const metricsList = verificationEngine.extractMetrics(bulletWithMetrics);
 
-          // Synthesize into a combined high-impact sentence
-          const techStr = techList.slice(0, 3).map(t => t.toUpperCase() === 'SQL' || t.toUpperCase() === 'API' ? t.toUpperCase() : t.charAt(0).toUpperCase() + t.slice(1)).join('/');
-          const metricStr = metricsList.map(m => m.raw).join(' while reducing latency by ');
-
-          // Re-structure with strong action verbs and verified facts
-          let synthesizedText = `Engineered ${techStr} infrastructure, processing ${metricStr} through asynchronous data handling and architectural optimization.`;
           // If original has specific outcome, preserve it
           const cleanB1 = bulletWithTech.replace(/^[a-z\s]+(with|using|in)\s+/i, '').trim();
           const cleanB2 = bulletWithMetrics.replace(/^[a-z\s]+(with|using|in)\s+/i, '').trim();
 
-          synthesizedText = `Engineered ${cleanB1}, while achieving ${cleanB2}.`;
+          const connector = /^(reducing|achieving|improving|increasing|decreasing|cutting|scaling)\b/i.test(cleanB2)
+            ? ''
+            : 'while achieving ';
+
+          let synthesizedText = `Engineered ${cleanB1}, ${connector}${cleanB2}.`;
           // Clean double periods or formatting
           synthesizedText = synthesizedText.replace(/\.\.+/g, '.').replace(/\s{2,}/g, ' ');
 
