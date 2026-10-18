@@ -1,0 +1,417 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-1.1.x", "debian-openssl-3.0.x", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String            @id @default(uuid())
+  email     String            @unique
+  name      String
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  profile   Profile?
+  resumes   GeneratedResume[]
+  jobs      JobDescription[]
+  resumeProfiles ResumeProfile[]
+  resumeImports ResumeImport[]
+}
+
+model Profile {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName  String
+  email     String
+  phone     String
+  linkedin  String?
+  github    String?
+  portfolio String?
+  location  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  educations     Education[]
+  skills         Skill[]
+  experiences    Experience[]
+  projects       Project[]
+  achievements   Achievement[]
+  certifications Certification[]
+  leaderships    Leadership[]
+  verifiedClaims VerifiedClaim[]
+}
+
+model Education {
+  id                 String   @id @default(uuid())
+  profileId          String
+  profile            Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  institution        String
+  degree             String
+  field              String
+  startDate          String
+  endDate            String
+  cgpa               String?
+  relevantCoursework String?
+  additionalDetails  String?
+  sortOrder          Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Skill {
+  id          String   @id @default(uuid())
+  profileId   String
+  profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name        String
+  category    String // Programming Languages, Frontend, Backend, Databases, Data / AI, Cloud, DevOps, Cybersecurity, Tools, Other
+  proficiency String?
+  evidence    String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Experience {
+  id           String             @id @default(uuid())
+  profileId    String
+  profile      Profile            @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  company      String
+  role         String
+  location     String?
+  startDate    String
+  endDate      String
+  description  String?
+  achievements String? // JSON string
+  technologies String? // JSON string
+  sortOrder    Int                @default(0)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  bullets      ExperienceBullet[]
+}
+
+model ExperienceBullet {
+  id           String     @id @default(uuid())
+  experienceId String
+  experience   Experience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  content      String
+  sortOrder    Int        @default(0)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Project {
+  id              String          @id @default(uuid())
+  profileId       String
+  profile         Profile         @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  projectName     String
+  shortDesc       String
+  technologies    String // JSON string array
+  githubUrl       String?
+  liveUrl         String?
+  category        String?
+  startDate       String?
+  endDate         String?
+  verifiedFacts   String? // JSON string array
+  achievements    String? // JSON string array
+  existingBullets String? // JSON string array
+  additionalNotes String?
+  sortOrder       Int             @default(0)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  bullets         ProjectBullet[]
+}
+
+model ProjectBullet {
+  id        String   @id @default(uuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  content   String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Achievement {
+  id            String   @id @default(uuid())
+  profileId     String
+  profile       Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  title         String
+  description   String
+  date          String?
+  verifiedFacts String?
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Certification {
+  id            String   @id @default(uuid())
+  profileId     String
+  profile       Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  certification String
+  organization  String
+  date          String?
+  credentialUrl String?
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Leadership {
+  id               String   @id @default(uuid())
+  profileId        String
+  profile          Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  organization     String
+  position         String
+  dates            String
+  responsibilities String?
+  achievements     String?
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model VerifiedClaim {
+  id           String   @id @default(uuid())
+  profileId    String
+  profile      Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  claim        String
+  type         String // metric, technology, company, responsibility, achievement, date, entity
+  context      String?
+  sourceRef    String? // entryId or bulletId
+  userApproved Boolean  @default(true)
+  approvedAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model ResumeTemplate {
+  id           String   @id @default(uuid())
+  name         String   @unique
+  description  String?
+  latexCode    String
+  placeholders String // JSON array of variable names
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model JobDescription {
+  id            String            @id @default(uuid())
+  userId        String?
+  user          User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  companyName   String
+  jobTitle      String
+  jobUrl        String?
+  rawText       String
+  extractedData String? // JSON
+  atsKeywords   String? // JSON
+  provider      String? // OPENAI | CLAUDE | GEMINI | HEURISTIC
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  resumes       GeneratedResume[]
+  providerRuns  ProviderRun[]
+  comparisons   ProviderComparison[]
+  consensusResults ConsensusResult[]
+  resumeVersions ResumeVersion[]
+}
+
+model GeneratedResume {
+  id                String         @id @default(uuid())
+  userId            String?
+  user              User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  jobDescriptionId  String
+  jobDescription    JobDescription @relation(fields: [jobDescriptionId], references: [id], onDelete: Cascade)
+  title             String
+  aiProvider        String // OPENAI | CLAUDE | GEMINI | HEURISTIC
+  requestedProvider String?
+  actualProvider    String?
+  usedFallback      Boolean        @default(false)
+  model             String?
+  pageCount         Int            @default(1)
+  isSinglePage      Boolean        @default(true)
+  atsScore          Int // Overall score out of 100
+  scoreBreakdown    String // JSON: keywordCoverage, skillMatch, respMatch, projectRelevance, structure
+  structuredContent String // JSON representation of tailored resume
+  selectedProjects  String // JSON array of selected project IDs & reasons
+  optimizedBullets  String // JSON array of original vs optimized bullets
+  verificationNotes String? // JSON of verification flags & statuses
+  resumeStrategy    String? // JSON of strategy decisions
+  templateName      String         @default("Jake's Resume")
+  latexContent      String
+  pdfFileName       String?
+  texFileName       String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+}
+
+model ResumeProfile {
+  id                 String                 @id @default(uuid())
+  userId             String?
+  user               User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name               String
+  description        String?
+  targetJobFamilies  String                 // JSON array e.g. ["Backend", "Distributed Systems"]
+  preferredProjects  String                 // JSON array of project IDs or names
+  preferredSkills    String                 // JSON array of skill names
+  preferredBulletTypes String?              // JSON array e.g. ["metrics", "architecture"]
+  sectionPriorities  String                 // JSON array e.g. ["experience", "projects", "skills", "education"]
+  roleKeywords       String                 // JSON array of keywords
+  projectWeights     String?                // JSON object of custom weights
+  optionalSummary    String?
+  version            Int                    @default(1)
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  versions           ResumeProfileVersion[]
+  resumes            ResumeVersion[]
+}
+
+model ResumeProfileVersion {
+  id                   String        @id @default(uuid())
+  profileId            String
+  profile              ResumeProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  versionNumber        Int
+  name                 String
+  description          String?
+  targetJobFamilies    String
+  preferredProjects    String
+  preferredSkills      String
+  preferredBulletTypes String?
+  sectionPriorities    String
+  roleKeywords         String
+  projectWeights       String?
+  optionalSummary      String?
+  createdAt            DateTime      @default(now())
+}
+
+model Bullet {
+  id                  String   @id @default(uuid())
+  profileId           String
+  projectId           String?
+  experienceId        String?
+  originalText        String
+  optimizedText       String
+  technologies        String   // JSON string array
+  responsibilityTypes String   // JSON string array
+  domains             String   // JSON string array
+  evidenceIds         String   // JSON string array
+  verificationStatus  String   // 'verified' | 'unverified' | 'needs_reverification'
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model ProviderRun {
+  id               String         @id @default(uuid())
+  jobDescriptionId String
+  jobDescription   JobDescription @relation(fields: [jobDescriptionId], references: [id], onDelete: Cascade)
+  provider         String
+  model            String
+  status           String         // 'success' | 'failed'
+  latencyMs        Int            @default(0)
+  usage            String?        // JSON string
+  analysis         String?        // JSON string
+  errorCode        String?
+  errorMessage     String?
+  promptVersion    String?
+  createdAt        DateTime       @default(now())
+}
+
+model ProviderComparison {
+  id               String         @id @default(uuid())
+  jobDescriptionId String
+  jobDescription   JobDescription @relation(fields: [jobDescriptionId], references: [id], onDelete: Cascade)
+  providers        String         // JSON array of provider names
+  comparisonData   String         // JSON object
+  createdAt        DateTime       @default(now())
+}
+
+model ConsensusResult {
+  id                     String         @id @default(uuid())
+  jobDescriptionId       String
+  jobDescription         JobDescription @relation(fields: [jobDescriptionId], references: [id], onDelete: Cascade)
+  participatingProviders String         // JSON array
+  successfulProviders    String         // JSON array
+  status                 String         // 'success' | 'unavailable'
+  consensusAnalysis      String?        // JSON
+  confidenceScores       String?        // JSON
+  conflicts              String?        // JSON
+  createdAt              DateTime       @default(now())
+}
+
+model ResumeVersion {
+  id                    String          @id @default(uuid())
+  versionNumber         Int
+  jobDescriptionId      String?
+  jobDescription        JobDescription? @relation(fields: [jobDescriptionId], references: [id], onDelete: SetNull)
+  title                 String
+  masterProfileSnapshot String          // JSON snapshot of ground truth profile
+  resumeProfileId       String?
+  resumeProfile         ResumeProfile?  @relation(fields: [resumeProfileId], references: [id], onDelete: SetNull)
+  resumeProfileVersion  Int?
+  resumeProfileSnapshot String?         // JSON
+  rawJd                 String
+  structuredJd          String          // JSON
+  provider              String
+  model                 String
+  generationMode        String          // 'single' | 'compare' | 'consensus'
+  comparisonId          String?
+  consensusId           String?
+  resumeStrategy        String          // JSON
+  selectedProjects      String          // JSON
+  projectOrdering       String          // JSON string array
+  selectedExperience    String          // JSON
+  selectedEducation     String          // JSON
+  selectedAchievements  String?         // JSON
+  selectedCertifications String?        // JSON
+  selectedLeadership    String?         // JSON
+  optimizedBullets      String          // JSON
+  verificationState     String          // JSON
+  templateVersion       String          @default("Jake's Resume v1")
+  latexSource           String
+  pdfFileName           String?
+  texFileName           String?
+  pageCount             Int             @default(1)
+  isSinglePage          Boolean         @default(true)
+  atsScore              Int
+  scoreBreakdown        String          // JSON
+  coverageReport        String?         // JSON
+  promptVersion         String?
+  createdAt             DateTime        @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  timestamp DateTime @default(now())
+  action    String
+  actor     String   // 'user' | 'system'
+  entity    String
+  entityId  String?
+  metadata  String?  // JSON string
+}
+
+model ResumeImport {
+  id                 String   @id @default(uuid())
+  userId             String?
+  user               User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  fileName           String
+  fileType           String   // 'pdf' | 'docx'
+  fileHash           String   // SHA-256 fingerprint
+  fileSize           Int
+  uploadedAt         DateTime @default(now())
+  extractionStatus   String   // 'pending' | 'success' | 'failed'
+  extractionProvider String   // 'OPENAI' | 'CLAUDE' | 'GEMINI' | 'HEURISTIC'
+  providerModel      String?
+  parserVersion      String   @default("v1.0")
+  latencyMs          Int      @default(0)
+  sourceText         String
+  structuredExtraction String // JSON string of ExtractedResumeProfile
+  reviewStatus       String   @default("IMPORT_DRAFT") // 'IMPORT_DRAFT' | 'CONFIRMED' | 'PARTIALLY_CONFIRMED' | 'REJECTED'
+  confirmedData      String?  // JSON string of confirmed fields applied
+  summary            String?  // JSON string of detected counts: totalFields, readyToImport, needsReview, conflicts, duplicates
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}

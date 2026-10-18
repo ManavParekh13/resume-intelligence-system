@@ -1,0 +1,20 @@
+{
+  "name": "resume-intelligence-system",
+  "version": "1.0.0",
+  "description": "Production-quality Resume Intelligence System with Jake's Resume LaTeX generation and AI tailoring",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n \"SERVER,CLIENT\" -c \"blue,cyan\" \"npm run dev --workspace=apps/server\" \"npm run dev --workspace=apps/client\"",
+    "build": "npm run build --workspaces",
+    "db:generate": "npm run db:generate --workspace=apps/server",
+    "db:push": "npm run db:push --workspace=apps/server",
+    "db:seed": "npm run db:seed --workspace=apps/server",
+    "test": "npm run test --workspace=apps/server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
