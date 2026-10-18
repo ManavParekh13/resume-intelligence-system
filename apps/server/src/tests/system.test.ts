@@ -1089,6 +1089,10 @@ Responsibilities: Design scalable microservices and optimize query performance.`
   // Run Phase A2 Experimental Comparison Route Gating & Health Metadata Test Suite
   const { runExperimentalComparisonTests } = await import('./experimental-comparison.test');
   await runExperimentalComparisonTests();
+
+  // Run Phase C Data Engineer Relevance & Budget Regression Test Suite
+  const { runDataEngineerRegressionTests } = await import('./data-engineer-regression.test');
+  await runDataEngineerRegressionTests();
 }
 
 main().catch((err) => {

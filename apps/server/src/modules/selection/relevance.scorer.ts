@@ -24,6 +24,10 @@ import {
   scoreCertification,
   scoreSkill,
 } from './ancillary.scorer';
+import {
+  DATA_ENGINEERING_WEIGHTS_CONFIG,
+  isDataEngineeringJD,
+} from './data-engineering-weights.config';
 
 /**
  * Pure, deterministic relevance scorer for candidate profile items against parsed JD requirements.
@@ -85,17 +89,38 @@ export class RelevanceScorer {
 
     // 1. Technical skill overlap (up to 40 points)
     let techScore = 0;
-    for (const t of expTechs) {
-      const lower = t.toLowerCase();
-      if (jdRequiredSkills.has(lower) || jd.required_skills.some(req => scoringService.matchesTerm(t, req))) {
+    for (const req of jd.required_skills) {
+      const lowerReq = req.toLowerCase().trim();
+      const matched = expTechs.some(t => t.toLowerCase() === lowerReq || scoringService.matchesTerm(t, req))
+        || scoringService.matchesTerm(fullExpText, req);
+      if (matched) {
         techScore += 15;
-        if (!matchedKeywords.includes(t)) matchedKeywords.push(t);
-      } else if (jdPreferredSkills.has(lower) || [...jdPreferredSkills].some(pref => scoringService.matchesTerm(t, pref))) {
+        if (!matchedKeywords.includes(req)) matchedKeywords.push(req);
+      }
+    }
+    for (const pref of jdPreferredSkills) {
+      const matched = expTechs.some(t => t.toLowerCase() === pref || scoringService.matchesTerm(t, pref))
+        || scoringService.matchesTerm(fullExpText, pref);
+      if (matched) {
         techScore += 8;
-        if (!matchedKeywords.includes(t)) matchedKeywords.push(t);
+        if (!matchedKeywords.includes(pref)) matchedKeywords.push(pref);
       }
     }
     techScore = Math.min(40, techScore);
+
+    // 1b. Data Engineering Concepts bonus (when JD is Data Engineering)
+    const isDE = isDataEngineeringJD(jd.role, jd.responsibilities);
+    let dataEngScore = 0;
+    if (isDE) {
+      for (const group of DATA_ENGINEERING_WEIGHTS_CONFIG.conceptGroups) {
+        const groupMatched = group.terms.some(term => scoringService.matchesTerm(fullExpText, term));
+        if (groupMatched) {
+          dataEngScore += group.weight;
+          if (!matchedKeywords.includes(group.name)) matchedKeywords.push(group.name);
+        }
+      }
+      dataEngScore = Math.min(DATA_ENGINEERING_WEIGHTS_CONFIG.maxConceptScore, dataEngScore);
+    }
 
     // 2. Responsibility overlap (up to 30 points)
     let respScore = 0;
@@ -119,7 +144,7 @@ export class RelevanceScorer {
     }
     domainScore = Math.min(15, domainScore);
 
-    // 4. Role alignment and technical depth (up to 15 points)
+    // 4. Role alignment and technical depth (up to 20 points)
     let roleScore = 0;
     const lowerRole = exp.role.toLowerCase();
     const isTechRole = /(engineer|developer|architect|analyst|programmer|backend|frontend|full.?stack|data)/i.test(lowerRole);
@@ -129,8 +154,21 @@ export class RelevanceScorer {
       roleScore = 0;
     } else if (isTechRole) {
       roleScore = 15;
-      // Bonus if target role keywords match
-      if (jd.role && lowerRole.includes(jd.role.toLowerCase())) {
+      if (isDE) {
+        const isPipelineEngineer = /(pipeline|etl|elt|ingestion|streaming|airflow|kafka|spark|database|sql)/i.test(fullExpText);
+        const isDETitle = /(data engineer|data engineering|pipeline engineer|etl developer)/i.test(lowerRole);
+        const isPureAnalyst = /(analyst|analytics intern|data analyst)/i.test(lowerRole) && !/(backend|infrastructure|platform|software)/i.test(lowerRole);
+
+        if (isDETitle) {
+          roleScore = 20;
+        } else if (isPipelineEngineer && /(engineer|developer|backend|software)/i.test(lowerRole)) {
+          roleScore = 20;
+        } else if (isPureAnalyst) {
+          roleScore = 14;
+        } else {
+          roleScore = 16;
+        }
+      } else if (jd.role && lowerRole.includes(jd.role.toLowerCase())) {
         roleScore = 20;
       }
     } else {
@@ -138,6 +176,9 @@ export class RelevanceScorer {
     }
 
     let totalScore = techScore + respScore + domainScore + roleScore;
+    if (isDE && dataEngScore > 0) {
+      totalScore += Math.round(dataEngScore * 0.4);
+    }
 
     // Heavily penalize non-technical / non-engineering roles for software/data jobs
     if (isIrrelevantRole) {
@@ -268,7 +309,21 @@ export class RelevanceScorer {
     }
     domainScore = Math.min(15, domainScore);
 
-    let totalScore = skillScore + respScore + archScore + domainScore;
+    // 4b. Data Engineering Concepts bonus (when JD is Data Engineering)
+    const isDE = isDataEngineeringJD(jd.role, jd.responsibilities);
+    let dataEngScore = 0;
+    if (isDE) {
+      for (const group of DATA_ENGINEERING_WEIGHTS_CONFIG.conceptGroups) {
+        const groupMatched = group.terms.some(term => scoringService.matchesTerm(projFullText, term));
+        if (groupMatched) {
+          dataEngScore += group.weight;
+          if (!matchedKeywords.includes(group.name)) matchedKeywords.push(group.name);
+        }
+      }
+      dataEngScore = Math.min(DATA_ENGINEERING_WEIGHTS_CONFIG.maxConceptScore, dataEngScore);
+    }
+
+    let totalScore = skillScore + respScore + archScore + domainScore + (isDE ? dataEngScore : 0);
     if (isLocked) {
       totalScore = Math.max(90, totalScore);
     }

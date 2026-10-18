@@ -12,6 +12,7 @@ import {
   ScoredLeadership,
   ScoredCertification,
 } from './selection.types';
+import { formatReason } from './reason-templates';
 
 export interface BuildSelectionReportParams {
   budget: SpaceBudgetConfig;
@@ -48,49 +49,145 @@ export function buildSelectionReport(params: BuildSelectionReportParams): Select
     decisions,
   } = params;
 
-  let estimatedTotalLines = budget.personalInfoLines;
-
-  // Education lines
-  if (selectedEducationItems.length > 0) {
-    estimatedTotalLines += budget.education.headerLines + selectedEducationItems.length * budget.education.linesPerItem;
-  }
-
-  // Skills lines
   const skillCategoryCount = Object.keys(normalizedSkills).length;
-  if (skillCategoryCount > 0) {
-    estimatedTotalLines += budget.skills.headerLines + skillCategoryCount * budget.skills.linesPerItem;
-  }
 
-  // Experience lines
-  if (selectedExperienceItems.length > 0) {
-    estimatedTotalLines += budget.experience.headerLines;
-    for (const exp of selectedExperienceItems) {
-      estimatedTotalLines += exp.estimatedLines;
+  const calcTotalLines = (): number => {
+    let lines = budget.personalInfoLines;
+    if (selectedEducationItems.length > 0) {
+      lines += budget.education.headerLines + selectedEducationItems.length * budget.education.linesPerItem;
     }
-  }
+    if (skillCategoryCount > 0) {
+      lines += budget.skills.headerLines + skillCategoryCount * budget.skills.linesPerItem;
+    }
+    if (selectedExperienceItems.length > 0) {
+      lines += budget.experience.headerLines;
+      for (const exp of selectedExperienceItems) {
+        lines += exp.estimatedLines;
+      }
+    }
+    if (selectedProjectItems.length > 0) {
+      lines += budget.projects.headerLines;
+      for (const proj of selectedProjectItems) {
+        lines += proj.estimatedLines;
+      }
+    }
+    if (selectedLeadershipItems.length > 0) {
+      lines += budget.leadership.headerLines;
+      for (const lead of selectedLeadershipItems) {
+        lines += lead.estimatedLines;
+      }
+    }
+    if (selectedCertItems.length > 0) {
+      lines += budget.certifications.headerLines;
+      for (const cert of selectedCertItems) {
+        lines += cert.estimatedLines;
+      }
+    }
+    return lines;
+  };
 
-  // Project lines
-  if (selectedProjectItems.length > 0) {
-    estimatedTotalLines += budget.projects.headerLines;
-    for (const proj of selectedProjectItems) {
-      estimatedTotalLines += proj.estimatedLines;
-    }
-  }
+  let estimatedTotalLines = calcTotalLines();
 
-  // Leadership lines
-  if (selectedLeadershipItems.length > 0) {
-    estimatedTotalLines += budget.leadership.headerLines;
-    for (const lead of selectedLeadershipItems) {
-      estimatedTotalLines += lead.estimatedLines;
-    }
-  }
+  // If estimated lines exceed budget.maxTotalLines, iteratively trim lowest-relevance items
+  // Trim order: excess certifications -> excess leadership -> excess projects (>2, non-locked) -> excess experience (>1, non-guaranteed)
+  while (estimatedTotalLines > budget.maxTotalLines) {
+    let trimmed = false;
 
-  // Certifications lines
-  if (selectedCertItems.length > 0) {
-    estimatedTotalLines += budget.certifications.headerLines;
-    for (const cert of selectedCertItems) {
-      estimatedTotalLines += cert.estimatedLines;
+    if (selectedCertItems.length > 0) {
+      selectedCertItems.sort((a, b) => a.score - b.score);
+      const toRemove = selectedCertItems.shift()!;
+      const dec: SelectionDecision = {
+        id: toRemove.id,
+        title: toRemove.title,
+        section: 'certifications',
+        status: 'omitted',
+        score: toRemove.score,
+        reason: formatReason('DROPPED_PAGE_BUDGET', {
+          score: toRemove.score,
+          section: 'certifications',
+          tier: toRemove.relevanceTier,
+        }),
+        omissionCategory: 'page budget',
+      };
+      omittedCertDecisions.push(dec);
+      const decIdx = decisions.findIndex(d => d.id === toRemove.id);
+      if (decIdx >= 0) decisions[decIdx] = dec;
+      else decisions.push(dec);
+      trimmed = true;
+    } else if (selectedLeadershipItems.length > 0) {
+      selectedLeadershipItems.sort((a, b) => a.score - b.score);
+      const toRemove = selectedLeadershipItems.shift()!;
+      const dec: SelectionDecision = {
+        id: toRemove.id,
+        title: toRemove.title,
+        section: 'leadership',
+        status: 'omitted',
+        score: toRemove.score,
+        reason: formatReason('DROPPED_PAGE_BUDGET', {
+          score: toRemove.score,
+          section: 'leadership',
+          tier: toRemove.relevanceTier,
+        }),
+        omissionCategory: 'page budget',
+      };
+      omittedLeadershipDecisions.push(dec);
+      const decIdx = decisions.findIndex(d => d.id === toRemove.id);
+      if (decIdx >= 0) decisions[decIdx] = dec;
+      else decisions.push(dec);
+      trimmed = true;
+    } else if (selectedProjectItems.filter(p => !p.isLocked).length > 2) {
+      const nonLocked = selectedProjectItems.filter(p => !p.isLocked).sort((a, b) => a.score - b.score);
+      const toRemove = nonLocked[0];
+      const idx = selectedProjectItems.indexOf(toRemove);
+      selectedProjectItems.splice(idx, 1);
+      const dec: SelectionDecision = {
+        id: toRemove.id,
+        title: toRemove.title,
+        section: 'projects',
+        status: 'omitted',
+        score: toRemove.score,
+        reason: formatReason('DROPPED_PAGE_BUDGET', {
+          score: toRemove.score,
+          section: 'projects',
+          tier: toRemove.relevanceTier,
+        }),
+        omissionCategory: 'page budget',
+      };
+      omittedProjectDecisions.push(dec);
+      const decIdx = decisions.findIndex(d => d.id === toRemove.id);
+      if (decIdx >= 0) decisions[decIdx] = dec;
+      else decisions.push(dec);
+      trimmed = true;
+    } else if (selectedExperienceItems.filter(e => !e.isGuaranteed).length > 1) {
+      const nonGuaranteed = selectedExperienceItems.filter(e => !e.isGuaranteed).sort((a, b) => a.score - b.score);
+      const toRemove = nonGuaranteed[0];
+      const idx = selectedExperienceItems.indexOf(toRemove);
+      selectedExperienceItems.splice(idx, 1);
+      const dec: SelectionDecision = {
+        id: toRemove.id,
+        title: toRemove.title,
+        section: 'experience',
+        status: 'omitted',
+        score: toRemove.score,
+        reason: formatReason('DROPPED_PAGE_BUDGET', {
+          score: toRemove.score,
+          section: 'experience',
+          tier: toRemove.relevanceTier,
+        }),
+        omissionCategory: 'page budget',
+      };
+      omittedExperienceDecisions.push(dec);
+      const decIdx = decisions.findIndex(d => d.id === toRemove.id);
+      if (decIdx >= 0) decisions[decIdx] = dec;
+      else decisions.push(dec);
+      trimmed = true;
     }
+
+    if (!trimmed) {
+      break;
+    }
+
+    estimatedTotalLines = calcTotalLines();
   }
 
   const isSinglePageBudget = estimatedTotalLines <= budget.maxTotalLines;
