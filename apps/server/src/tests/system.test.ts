@@ -1068,6 +1068,10 @@ Responsibilities: Design scalable microservices and optimize query performance.`
   // Run V2.2 Quality Remediation & Golden Benchmark Test Suite
   const { runV22QualityTests } = await import('./v2-2-quality.test');
   await runV22QualityTests();
+
+  // Run Phase 1 Relevance-Based Content Selection Test Suite
+  const { runSelectionTests } = await import('./selection.test');
+  await runSelectionTests();
 }
 
 main().catch((err) => {

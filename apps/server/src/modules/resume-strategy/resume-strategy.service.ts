@@ -13,6 +13,7 @@ import {
 } from '../../types';
 import { scoringService } from '../scoring/scoring.service';
 import { SkillNormalizer } from '../profile/skill-normalizer';
+import { ContentSelector } from '../selection/content-selector';
 
 export type ProjectWeightsMap = {
   skillMatch: number;
@@ -742,14 +743,17 @@ export class ResumeStrategyService {
       }
     }
 
-    // 5. Build Content Selection Report (Section 8)
-    const selectedExperiences: ContentSelectionItem[] = (masterProfile.experiences || []).map(e => ({
-      id: e.id || e.company,
-      title: `${e.role} at ${e.company}`,
-      section: 'experience',
-      status: 'selected',
-      reason: 'Verified professional experience demonstrating backend engineering and API data pipelines.',
-    }));
+    // 5. Build Content Selection Report using pure RelevanceScorer and ContentSelector
+    const selectionResult = ContentSelector.selectContent(masterProfile, jd, {
+      selectedProjectIds: topProjectIds,
+      lockedProjectIds: overrides?.lockedProjectIds,
+      includeLeadership: includeLead,
+      includeCertifications: includeCert,
+      includeAchievements: includeAch,
+    });
+
+    const selectedExperiences: ContentSelectionItem[] = selectionResult.contentSelectionReport.selected.experience;
+    const omittedExperiences: ContentSelectionItem[] = selectionResult.contentSelectionReport.omitted.experience;
 
     const selectedProjects: ContentSelectionItem[] = rankedProjects
       .filter(p => topProjectIds.includes(p.projectId))
@@ -831,12 +835,16 @@ export class ResumeStrategyService {
         projects: selectedProjects,
         leadership: selectedLeadership,
         certifications: selectedCertifications,
+        education: selectionResult.contentSelectionReport.selected.education,
+        skills: selectionResult.contentSelectionReport.selected.skills,
       },
       omitted: {
-        experience: [],
+        experience: omittedExperiences,
         projects: omittedProjects,
         leadership: omittedLeadership,
         certifications: omittedCertifications,
+        education: selectionResult.contentSelectionReport.omitted.education,
+        skills: selectionResult.contentSelectionReport.omitted.skills,
       },
       porSelected: selectedLeadership.length > 0,
       certificationsSelected: selectedCertifications.length > 0,
@@ -844,6 +852,24 @@ export class ResumeStrategyService {
         ? `Positions of Responsibility / Leadership (${selectedLeadership.map(l => l.title).join('; ')}) prioritized over certifications. Certifications omitted for page budget because they are not explicitly mandated by the target JD.`
         : 'Portfolio optimized for 1-page fit based on JD relevance.',
     };
+
+    // Include decisions for experience and education
+    for (const exp of omittedExperiences) {
+      optimizationDecisions.push({
+        entryId: exp.id,
+        action: 'removed',
+        reason: exp.reason,
+      });
+    }
+    if (selectionResult.contentSelectionReport.omitted.education) {
+      for (const edu of selectionResult.contentSelectionReport.omitted.education) {
+        optimizationDecisions.push({
+          entryId: edu.id,
+          action: 'removed',
+          reason: edu.reason,
+        });
+      }
+    }
 
     const projectReasons: Record<string, string> = {};
     for (const p of rankedProjects) {
@@ -887,6 +913,9 @@ export class ResumeStrategyService {
       rationale: `Strategy prioritizing verified POR / leadership over non-requisite certifications for 1-page Jake's Resume format with ${maxProjects} top-ranked projects targeting ${jd.role || 'Engineering'}.`,
       optimizationDecisions,
       contentSelectionReport,
+      selectedExperienceIds: selectionResult.selectedExperience.map(e => e.id || `${e.company}-${e.role}`),
+      selectedEducationIds: selectionResult.selectedEducation.map(e => e.id || `${e.institution}-${e.degree}`),
+      selectionResult,
     };
   }
 }

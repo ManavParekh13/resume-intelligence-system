@@ -288,6 +288,9 @@ export interface ResumeStrategy {
   rationale: string;
   optimizationDecisions?: { entryId: string; action: 'selected' | 'removed' | 'compressed'; reason: string }[];
   contentSelectionReport?: ContentSelectionReport;
+  selectedExperienceIds?: string[];
+  selectedEducationIds?: string[];
+  selectionResult?: any;
 }
 
 export type OmissionCategory =
@@ -295,12 +298,15 @@ export type OmissionCategory =
   | 'redundant evidence'
   | 'insufficient evidence'
   | 'page budget'
-  | 'stronger alternative selected';
+  | 'stronger alternative selected'
+  | 'school board omitted'
+  | 'below relevance threshold'
+  | 'irrelevant to role';
 
 export interface ContentSelectionItem {
   id: string;
   title: string;
-  section: 'experience' | 'projects' | 'leadership' | 'certifications';
+  section: 'experience' | 'projects' | 'leadership' | 'certifications' | 'education' | 'skills';
   status: 'selected' | 'omitted';
   reason: string;
   omissionCategory?: OmissionCategory;
@@ -313,12 +319,16 @@ export interface ContentSelectionReport {
     projects: ContentSelectionItem[];
     leadership: ContentSelectionItem[];
     certifications: ContentSelectionItem[];
+    education?: ContentSelectionItem[];
+    skills?: ContentSelectionItem[];
   };
   omitted: {
     experience: ContentSelectionItem[];
     projects: ContentSelectionItem[];
     leadership: ContentSelectionItem[];
     certifications: ContentSelectionItem[];
+    education?: ContentSelectionItem[];
+    skills?: ContentSelectionItem[];
   };
   porSelected: boolean;
   certificationsSelected: boolean;
