@@ -242,6 +242,46 @@ export async function runSelectionTests() {
     }
   });
 
+  await test('Consistency test: reason tier wording matches item tier and score, no dropped item says strong unless for page budget', () => {
+    const allRuns = [dataEngineerSelection, backendSelection, fullstackSelection];
+
+    for (const run of allRuns) {
+      for (const d of run.decisions) {
+        const reasonLower = d.reason.toLowerCase();
+
+        // 1. "Strong alignment" wording must never be used unless score is in the HIGH tier (>= 70)
+        if (reasonLower.includes('strong alignment') || reasonLower.includes('strong technical alignment')) {
+          assert.ok(
+            d.score >= 70,
+            `Decision "${d.title}" contains strong alignment wording but score is ${d.score} (< 70)`
+          );
+        }
+
+        // 2. A dropped item must never contain "strong" unless it was dropped for page budget only (in which case it says so)
+        if (d.status === 'omitted') {
+          if (reasonLower.includes('strong')) {
+            const isPageBudget =
+              d.omissionCategory === 'page budget' ||
+              d.omissionCategory === 'stronger alternative selected' ||
+              reasonLower.includes('page budget') ||
+              reasonLower.includes('1-page budget') ||
+              reasonLower.includes('stronger technical alternatives') ||
+              reasonLower.includes('stronger alternative');
+
+            assert.ok(
+              isPageBudget,
+              `Dropped item "${d.title}" contains "strong" in reason ("${d.reason}") without being a page budget / stronger alternative omission`
+            );
+            assert.ok(
+              reasonLower.includes('budget') || reasonLower.includes('alternative'),
+              `Dropped item "${d.title}" with "strong" in reason must explicitly state budget or alternative reason`
+            );
+          }
+        }
+      }
+    }
+  });
+
   // ========================================================
   // 5. PDF COMPILATION & ONE-PAGE FIT VALIDATION
   // ========================================================

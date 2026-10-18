@@ -156,10 +156,14 @@ export class RelevanceScorer {
       reason = `Score ${totalScore}: Current/most recent professional role (${exp.role} at ${exp.company}). Guaranteed retention. Matched skills: ${matchedKeywords.slice(0, 3).join(', ') || 'General engineering'}.`;
     } else if (isIrrelevantRole) {
       reason = `Score ${totalScore}: Non-technical role (${exp.role}) lacking direct technical alignment to ${jd.role || 'target role'}.`;
-    } else if (matchedKeywords.length > 0) {
+    } else if (tier === 'HIGH') {
       reason = `Score ${totalScore}: Strong alignment with ${matchedKeywords.slice(0, 4).join(', ')} and ${matchedResponsibilities.length} matching responsibilities.`;
+    } else if (tier === 'MEDIUM') {
+      reason = `Score ${totalScore}: Moderate alignment with ${matchedKeywords.slice(0, 4).join(', ')} and ${matchedResponsibilities.length} matching responsibilities.`;
+    } else if (tier === 'LOW') {
+      reason = `Score ${totalScore}: Limited alignment with ${matchedKeywords.slice(0, 3).join(', ') || 'target role'}.`;
     } else {
-      reason = `Score ${totalScore}: Moderate general engineering experience with limited direct JD keyword overlap.`;
+      reason = `Score ${totalScore}: General engineering experience with limited direct JD keyword overlap.`;
     }
 
     const estimatedLines = 1.5 + (exp.bullets?.length || 2);
@@ -278,8 +282,12 @@ export class RelevanceScorer {
     let reason: string;
     if (isLocked) {
       reason = `[LOCKED BY USER] Explicitly pinned project: ${proj.projectName} (Score: ${totalScore}).`;
-    } else if (matchedKeywords.length > 0) {
+    } else if (tier === 'HIGH') {
       reason = `Score ${totalScore}: Strong technical alignment with ${matchedKeywords.slice(0, 4).join(', ')}.`;
+    } else if (tier === 'MEDIUM') {
+      reason = `Score ${totalScore}: Moderate technical alignment with ${matchedKeywords.slice(0, 4).join(', ')}.`;
+    } else if (tier === 'LOW') {
+      reason = `Score ${totalScore}: Limited technical alignment with ${matchedKeywords.slice(0, 3).join(', ') || 'target role'}.`;
     } else {
       reason = `Score ${totalScore}: Project with limited direct keyword overlap to target role requirements.`;
     }

@@ -23,6 +23,7 @@ import { DEFAULT_SPACE_BUDGET, DEFAULT_SELECTION_THRESHOLDS } from './space-budg
 import { selectEducationContent } from './content-selector.education';
 import { selectAncillaryContent } from './content-selector.ancillary';
 import { buildSelectionReport } from './content-selector.report';
+import { formatReason, DecisionType } from './reason-templates';
 
 export { SelectorOptions };
 
@@ -108,7 +109,10 @@ export class ContentSelector {
     const mostRecentScored = scoredExperiences.find(e => e.isCurrentOrRecent);
     const maxExpItems = Math.min(budget.experience.targetItems, 3);
 
-    for (const exp of scoredExperiences) {
+    for (let i = 0; i < scoredExperiences.length; i++) {
+      const exp = scoredExperiences[i];
+      const rank = i + 1;
+
       if (exp.isCurrentOrRecent) {
         // Guaranteed inclusion
         selectedExperienceItems.push(exp);
@@ -118,7 +122,13 @@ export class ContentSelector {
           section: 'experience',
           status: 'selected',
           score: exp.score,
-          reason: exp.reason || 'Current or most recent professional role (guaranteed retention).',
+          reason: formatReason('KEPT_GUARANTEED', {
+            score: exp.score,
+            rank,
+            section: 'experience',
+            guaranteeReason: `Current/most recent professional role (${exp.title})`,
+            tier: exp.relevanceTier,
+          }),
           isGuaranteed: true,
         });
         continue;
@@ -132,7 +142,14 @@ export class ContentSelector {
           section: 'experience',
           status: 'omitted',
           score: exp.score,
-          reason: exp.reason || `Omitted: relevance score ${exp.score} below minimum threshold of ${thresholds.experienceMinScore}.`,
+          reason: formatReason('DROPPED_LOW_RELEVANCE', {
+            score: exp.score,
+            threshold: thresholds.experienceMinScore,
+            matchedKeywords: exp.matchedKeywords,
+            rank,
+            section: 'experience',
+            tier: exp.relevanceTier,
+          }),
           omissionCategory: 'below relevance threshold',
         };
         omittedExperienceDecisions.push(dec);
@@ -143,13 +160,27 @@ export class ContentSelector {
       // Check budget
       if (selectedExperienceItems.length < maxExpItems) {
         selectedExperienceItems.push(exp);
+        const decisionType: DecisionType =
+          exp.relevanceTier === 'HIGH'
+            ? 'KEPT_HIGH_RELEVANCE'
+            : exp.relevanceTier === 'MEDIUM'
+            ? 'KEPT_MODERATE_RELEVANCE'
+            : 'KEPT_LOW_RELEVANCE';
+
         decisions.push({
           id: exp.id,
           title: exp.title,
           section: 'experience',
           status: 'selected',
           score: exp.score,
-          reason: exp.reason,
+          reason: formatReason(decisionType, {
+            score: exp.score,
+            threshold: thresholds.experienceMinScore,
+            matchedKeywords: exp.matchedKeywords,
+            rank,
+            section: 'experience',
+            tier: exp.relevanceTier,
+          }),
         });
       } else {
         const dec: SelectionDecision = {
@@ -158,7 +189,13 @@ export class ContentSelector {
           section: 'experience',
           status: 'omitted',
           score: exp.score,
-          reason: `Omitted: lower relevance (${exp.score}) than top selected roles while maintaining 1-page budget.`,
+          reason: formatReason('DROPPED_STRONGER_ALTERNATIVE', {
+            score: exp.score,
+            rank,
+            section: 'experience',
+            tier: exp.relevanceTier,
+            alternativeTitles: selectedExperienceItems.map((s) => s.title),
+          }),
           omissionCategory: 'page budget',
         };
         omittedExperienceDecisions.push(dec);
@@ -192,7 +229,10 @@ export class ContentSelector {
       ? new Set(options.selectedProjectIds)
       : null;
 
-    for (const p of scoredProjects) {
+    for (let i = 0; i < scoredProjects.length; i++) {
+      const p = scoredProjects[i];
+      const rank = i + 1;
+
       if (p.isLocked || (explicitProjectSet && explicitProjectSet.has(p.id))) {
         selectedProjectItems.push(p);
         decisions.push({
@@ -201,7 +241,13 @@ export class ContentSelector {
           section: 'projects',
           status: 'selected',
           score: p.score,
-          reason: p.reason || 'User-selected project.',
+          reason: formatReason('KEPT_GUARANTEED', {
+            score: p.score,
+            rank,
+            section: 'projects',
+            guaranteeReason: p.isLocked ? `User-pinned project (${p.title})` : `User-selected project (${p.title})`,
+            tier: p.relevanceTier,
+          }),
           isGuaranteed: true,
         });
         continue;
@@ -214,7 +260,13 @@ export class ContentSelector {
           section: 'projects',
           status: 'omitted',
           score: p.score,
-          reason: 'Omitted: alternative projects explicitly selected.',
+          reason: formatReason('DROPPED_STRONGER_ALTERNATIVE', {
+            score: p.score,
+            rank,
+            section: 'projects',
+            tier: p.relevanceTier,
+            alternativeTitles: Array.from(explicitProjectSet),
+          }),
           omissionCategory: 'stronger alternative selected',
         };
         omittedProjectDecisions.push(dec);
@@ -230,7 +282,14 @@ export class ContentSelector {
           section: 'projects',
           status: 'omitted',
           score: p.score,
-          reason: p.reason || `Omitted: score ${p.score} below relevance threshold ${thresholds.projectMinScore}.`,
+          reason: formatReason('DROPPED_LOW_RELEVANCE', {
+            score: p.score,
+            threshold: thresholds.projectMinScore,
+            matchedKeywords: p.matchedKeywords,
+            rank,
+            section: 'projects',
+            tier: p.relevanceTier,
+          }),
           omissionCategory: 'below relevance threshold',
         };
         omittedProjectDecisions.push(dec);
@@ -241,13 +300,27 @@ export class ContentSelector {
       // Check budget
       if (selectedProjectItems.length < maxProjectItems) {
         selectedProjectItems.push(p);
+        const decisionType: DecisionType =
+          p.relevanceTier === 'HIGH'
+            ? 'KEPT_HIGH_RELEVANCE'
+            : p.relevanceTier === 'MEDIUM'
+            ? 'KEPT_MODERATE_RELEVANCE'
+            : 'KEPT_LOW_RELEVANCE';
+
         decisions.push({
           id: p.id,
           title: p.title,
           section: 'projects',
           status: 'selected',
           score: p.score,
-          reason: p.reason,
+          reason: formatReason(decisionType, {
+            score: p.score,
+            threshold: thresholds.projectMinScore,
+            matchedKeywords: p.matchedKeywords,
+            rank,
+            section: 'projects',
+            tier: p.relevanceTier,
+          }),
         });
       } else {
         const dec: SelectionDecision = {
@@ -256,7 +329,13 @@ export class ContentSelector {
           section: 'projects',
           status: 'omitted',
           score: p.score,
-          reason: `Omitted: stronger technical alternatives selected to maximize JD skill coverage within 1-page budget.`,
+          reason: formatReason('DROPPED_STRONGER_ALTERNATIVE', {
+            score: p.score,
+            rank,
+            section: 'projects',
+            tier: p.relevanceTier,
+            alternativeTitles: selectedProjectItems.map((s) => s.title),
+          }),
           omissionCategory: 'stronger alternative selected',
         };
         omittedProjectDecisions.push(dec);
