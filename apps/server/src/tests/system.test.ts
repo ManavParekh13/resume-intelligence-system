@@ -1,3 +1,4 @@
+process.env.NODE_ENV = 'test';
 import path from 'path';
 
 // Ensure default SQLite database path when running automated tests
@@ -1084,6 +1085,10 @@ Responsibilities: Design scalable microservices and optimize query performance.`
   // Run Phase 4 Structural Cleanup & Pipeline Orchestrator Test Suite
   const { runPipelineTests } = await import('./pipeline-orchestrator.test');
   await runPipelineTests();
+
+  // Run Phase A2 Experimental Comparison Route Gating & Health Metadata Test Suite
+  const { runExperimentalComparisonTests } = await import('./experimental-comparison.test');
+  await runExperimentalComparisonTests();
 }
 
 main().catch((err) => {

@@ -43,8 +43,8 @@ export class AIService {
         hasKey: geminiKeyManager.hasKeys(),
         name: geminiKeyManager.getKeyCount() > 1
           ? `Google Gemini (${geminiKeyManager.getKeyCount()} Keys Rotational)`
-          : 'Google Gemini (Gemini 3.5 Flash)',
-        model: process.env.GEMINI_MODEL || 'gemini-3.5-flash',
+          : 'Google Gemini (Gemini 1.5 Flash)',
+        model: process.env.GEMINI_MODEL || 'gemini-1.5-flash',
         availableInV2: true,
       },
       HEURISTIC: {

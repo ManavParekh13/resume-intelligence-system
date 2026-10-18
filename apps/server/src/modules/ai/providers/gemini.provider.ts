@@ -36,7 +36,7 @@ export class GeminiProvider implements IAIProvider {
     if (!geminiKeyManager.hasKeys()) {
       throw new Error('Google Gemini is not configured. Add GEMINI_API_KEY or GEMINI_API_KEYS (for rotation) or select another provider.');
     }
-    this.modelName = process.env.GEMINI_MODEL || 'gemini-3-flash-preview';
+    this.modelName = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
   }
 
   private cleanJson(text: string): string {

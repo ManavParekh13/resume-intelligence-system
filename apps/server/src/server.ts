@@ -58,6 +58,20 @@ app.get('/', (req: Request, res: Response) => {
   });
 });
 
+let packageInfo = { name: 'resume-intelligence-system-server', version: '1.0.0' };
+try {
+  const pkgPath = path.resolve(__dirname, '../package.json');
+  if (fs.existsSync(pkgPath)) {
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    packageInfo = {
+      name: pkg.name || 'resume-intelligence-system-server',
+      version: pkg.version || '1.0.0',
+    };
+  }
+} catch {
+  // fallback
+}
+
 // Health check endpoint
 app.get('/api/health', (req: Request, res: Response) => {
   const compilerInfo = pdfService.resolveCompiler();
@@ -68,13 +82,17 @@ app.get('/api/health', (req: Request, res: Response) => {
   res.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
-    service: 'Resume Intelligence System Backend V1',
+    service: packageInfo.name,
+    version: packageInfo.version,
     latexCompiler: {
       type: compilerInfo.type,
       binary: compilerInfo.binary,
       ready: compilerAvailable,
     },
     aiProviders: providers,
+    experimental: {
+      comparison: process.env.ENABLE_EXPERIMENTAL_COMPARISON === 'true',
+    },
   });
 });
 
@@ -84,7 +102,12 @@ app.use('/api/jobs', jobsRoutes);
 app.use('/api/templates', templatesRoutes);
 app.use('/api/resume-profiles', resumeProfileRoutes);
 app.use('/api/bullets', bulletsRoutes);
-app.use('/api/providers', comparisonRoutes);
+
+// Experimental Multi-Provider Comparison & Consensus (Feature Flag, default false)
+if (process.env.ENABLE_EXPERIMENTAL_COMPARISON === 'true') {
+  app.use('/api/providers', comparisonRoutes);
+}
+
 app.use('/api/resumes/versions', versionsRoutes);
 app.use('/api/audit-log', auditRoutes);
 
@@ -100,9 +123,13 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`====================================================`);
-  console.log(` Resume Intelligence System Server running on port ${PORT}`);
-  console.log(` Health check: http://localhost:${PORT}/api/health`);
-  console.log(`====================================================`);
-});
+export { app };
+
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, () => {
+    console.log(`====================================================`);
+    console.log(` Resume Intelligence System Server running on port ${PORT}`);
+    console.log(` Health check: http://localhost:${PORT}/api/health`);
+    console.log(`====================================================`);
+  });
+}
