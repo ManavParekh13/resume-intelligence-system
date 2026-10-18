@@ -1080,6 +1080,10 @@ Responsibilities: Design scalable microservices and optimize query performance.`
   // Run Phase 3 AI Writing Quality & Prompt Versioning Test Suite
   const { runAIQualityTests } = await import('./ai-quality.test');
   await runAIQualityTests();
+
+  // Run Phase 4 Structural Cleanup & Pipeline Orchestrator Test Suite
+  const { runPipelineTests } = await import('./pipeline-orchestrator.test');
+  await runPipelineTests();
 }
 
 main().catch((err) => {

@@ -612,7 +612,10 @@ export class VerificationEngine {
       // E. Verify Companies & Entities
       if (bullet.type === 'experience' && bullet.parentTitle) {
         const normParent = this.normalizeToken(bullet.parentTitle);
-        const isVerifiedCompany = verifiedCompaniesSet.has(normParent) || approvedClaimsSet.has(normParent);
+        const isVerifiedCompany =
+          verifiedCompaniesSet.has(normParent) ||
+          approvedClaimsSet.has(normParent) ||
+          Array.from(verifiedCompaniesSet).some(comp => normParent.includes(comp));
         if (!isVerifiedCompany) {
           claims.push({
             id: uuidv4(),

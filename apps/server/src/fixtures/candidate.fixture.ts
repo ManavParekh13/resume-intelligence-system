@@ -190,6 +190,7 @@ export const TEST_FIXTURE_PROFILE: MasterProfileData = {
       sortOrder: 0,
     },
   ],
+  isComplete: true,
 };
 
 export const TEST_FIXTURE_BACKEND_JD: JDAnalysis = {
