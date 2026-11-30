@@ -36,6 +36,26 @@ jobs:
           curl -fsSL https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/tectonic-0.17.0-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C /tmp/tectonic
           find /tmp/tectonic -name tectonic -type f -exec sudo install -m 755 {} /usr/local/bin/tectonic \;
           tectonic --version
+          cat <<'EOF' > /tmp/tectonic/warmup.tex
+          \documentclass[letterpaper,11pt]{article}
+          \usepackage{latexsym}
+          \usepackage[empty]{fullpage}
+          \usepackage{titlesec}
+          \usepackage{marvosym}
+          \usepackage[usenames,dvipsnames]{color}
+          \usepackage{verbatim}
+          \usepackage{enumitem}
+          \usepackage[hidelinks]{hyperref}
+          \usepackage{fancyhdr}
+          \usepackage[english]{babel}
+          \usepackage{tabularx}
+          \input{glyphtounicode}
+          \begin{document}
+          Warmup
+          \end{document}
+          EOF
+          tectonic --outdir /tmp/tectonic /tmp/tectonic/warmup.tex
+          rm -rf /tmp/tectonic
 
       - name: Run test suites
         working-directory: apps/server
