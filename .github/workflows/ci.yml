@@ -30,6 +30,13 @@ jobs:
       - name: Build server and client
         run: npm run build --workspaces
 
+      - name: Install Tectonic
+        run: |
+          mkdir -p /tmp/tectonic
+          curl -fsSL https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/tectonic-0.17.0-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C /tmp/tectonic
+          find /tmp/tectonic -name tectonic -type f -exec sudo install -m 755 {} /usr/local/bin/tectonic \;
+          tectonic --version
+
       - name: Run test suites
         working-directory: apps/server
         env:
