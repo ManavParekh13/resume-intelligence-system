@@ -18,6 +18,16 @@ Visit the web client at `http://localhost:5173` (Express API at `http://localhos
 
 ---
 
+## 🧰 Prerequisites
+
+- **Node.js 20+** and npm
+- **[Tectonic](https://tectonic-typesetting.github.io/)** LaTeX engine for PDF compilation. Install it and put it on your `PATH`, or point `LATEX_COMPILER_PATH` in `apps/server/.env` at the binary. (The repo does not ship the 50 MB Windows binary.)
+- An AI provider key is optional: set `DEFAULT_AI_PROVIDER=HEURISTIC` to run fully offline.
+
+> **Database note**: the Prisma schema uses SQLite, which is what `npm run db:push` sets up out of the box. `docker-compose.yml` starts a PostgreSQL container for anyone who wants to switch the Prisma `provider` to `postgresql`; it is not required for local development.
+
+---
+
 ## 💻 Commands
 
 ### Development
@@ -32,8 +42,11 @@ npm run dev --workspace=client   # Vite React UI (port 5173)
 
 ### Automated Test Suite
 ```bash
-# Run all unit, integration, selection, verification, and regression tests
+# Core system suite
 npm test
+
+# Every test file in apps/server/src/tests (needs Tectonic on PATH for the PDF tests)
+npm run test:all --workspace=server
 ```
 
 ### Production Build
@@ -93,7 +106,7 @@ Stage 13: JD ↔ Resume Coverage Diff Analysis
 Stage 14: Frozen Immutable Snapshot Persistence
 ```
 
-For full architectural diagrams, inputs/outputs, and failure conditions, see [ARCHITECTURE.md](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/ARCHITECTURE.md).
+For full architectural diagrams, inputs/outputs, and failure conditions, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -104,8 +117,7 @@ Resume Intelligence System/
 ├── package.json                          # Monorepo root scripts & workspaces
 ├── README.md                             # Quickstart, commands & architecture summary
 ├── ARCHITECTURE.md                       # Comprehensive 14-stage specification
-├── bin/
-│   └── tectonic.exe                      # Local self-contained Tectonic LaTeX engine
+├── bin/                                  # Optional: drop a local tectonic binary here (git-ignored)
 ├── docs/
 │   ├── CURRENT_STATE.md                  # Detailed system status, metrics & audit
 │   ├── ADDING_A_CHECK.md                 # Guide to adding verification checks
@@ -168,11 +180,11 @@ Resume Intelligence System/
 
 ## 📚 Developer Guides
 
-- [Adding a Verification Check](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/docs/ADDING_A_CHECK.md)
-- [Adding a LaTeX Template](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/docs/ADDING_A_TEMPLATE.md)
-- [Adding a Pipeline Stage](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/docs/ADDING_A_PIPELINE_STAGE.md)
-- [Architecture & Design Specification](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/ARCHITECTURE.md)
-- [System Current State & Audit](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/docs/CURRENT_STATE.md)
+- [Adding a Verification Check](docs/ADDING_A_CHECK.md)
+- [Adding a LaTeX Template](docs/ADDING_A_TEMPLATE.md)
+- [Adding a Pipeline Stage](docs/ADDING_A_PIPELINE_STAGE.md)
+- [Architecture & Design Specification](ARCHITECTURE.md)
+- [System Current State & Audit](docs/CURRENT_STATE.md)
 
 ---
 

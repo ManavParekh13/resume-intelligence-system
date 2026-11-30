@@ -105,8 +105,8 @@ Command: `npm test` (`ts-node src/tests/system.test.ts`)
 
 ## 6. Project Documentation Index
 
-- [Quickstart & README](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/README.md)
-- [Comprehensive Architecture Specification](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/ARCHITECTURE.md)
-- [Developer Guide: Adding a Verification Check](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/docs/ADDING_A_CHECK.md)
-- [Developer Guide: Adding a LaTeX Resume Template](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/docs/ADDING_A_TEMPLATE.md)
-- [Developer Guide: Adding a Pipeline Stage](file:///d:/MANAV%20-%20PRIVATE/Projects/Resume%20Intelligence%20System/docs/ADDING_A_PIPELINE_STAGE.md)
+- [Quickstart & README](../README.md)
+- [Comprehensive Architecture Specification](../ARCHITECTURE.md)
+- [Developer Guide: Adding a Verification Check](./ADDING_A_CHECK.md)
+- [Developer Guide: Adding a LaTeX Resume Template](./ADDING_A_TEMPLATE.md)
+- [Developer Guide: Adding a Pipeline Stage](./ADDING_A_PIPELINE_STAGE.md)

@@ -10,7 +10,8 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "ts-node-dev prisma/seed.ts",
-    "test": "ts-node src/tests/system.test.ts"
+    "test": "ts-node src/tests/system.test.ts",
+    "test:all": "for f in src/tests/*.test.ts; do ts-node \"$f\" || exit 1; done"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
