@@ -37,7 +37,7 @@ export async function processConfirmImport(
         claim,
         type,
         context: `Imported from resume document '${record.fileName}' (${section})`,
-        sourceRef: `import:${record.id}:${entityRef}`,
+        sourceRef: `resume-import:${record.id}:${entityRef}`,
         addToMasterProfile: false,
       });
       provenanceCount++;

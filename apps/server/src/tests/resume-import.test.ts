@@ -484,6 +484,7 @@ Languages: Rust
     // Verify claim exists in DB
     const claims = await prisma.verifiedClaim.findMany({
       where: { claim: 'Rust Lang' },
+      orderBy: { approvedAt: 'desc' },
     });
     assert.ok(claims.length >= 1, 'VerifiedClaim must be stored in database');
     assert.ok(claims[0].context?.includes('Imported from resume'));

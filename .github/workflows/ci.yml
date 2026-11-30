@@ -49,7 +49,10 @@ jobs:
           \usepackage{fancyhdr}
           \usepackage[english]{babel}
           \usepackage{tabularx}
-          \input{glyphtounicode}
+          \ifdefined\pdfgentounicode
+            \input{glyphtounicode}
+            \pdfgentounicode=1
+          \fi
           \begin{document}
           Warmup
           \end{document}

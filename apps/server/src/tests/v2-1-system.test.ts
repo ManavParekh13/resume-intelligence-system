@@ -598,10 +598,14 @@ export async function runV21Tests() {
   await runTest('Active provider listing exposes only Gemini and Heuristic', () => {
     const providerStatuses = aiService.getProviderStatuses();
 
-    assert.strictEqual(providerStatuses.GEMINI.enabled, true, 'Gemini should be enabled');
+    assert.strictEqual(providerStatuses.GEMINI.availableInV2, true, 'Gemini should be available in V2.1');
+    assert.strictEqual(providerStatuses.GEMINI.enabled, providerStatuses.GEMINI.hasKey, 'Gemini enabled state must honestly reflect key availability');
     assert.strictEqual(providerStatuses.HEURISTIC.enabled, true, 'Heuristic should be enabled');
+    assert.strictEqual(providerStatuses.HEURISTIC.availableInV2, true, 'Heuristic should be available in V2.1');
     assert.strictEqual(providerStatuses.OPENAI.enabled, false, 'OpenAI must be inactive in V2.1 UI per Section 18');
+    assert.strictEqual(providerStatuses.OPENAI.availableInV2, false, 'OpenAI must not be active in V2.1 UI per Section 18');
     assert.strictEqual(providerStatuses.CLAUDE.enabled, false, 'Claude must be inactive in V2.1 UI per Section 18');
+    assert.strictEqual(providerStatuses.CLAUDE.availableInV2, false, 'Claude must not be active in V2.1 UI per Section 18');
   });
 
   await runTest('Explicit Offline Mode executes deterministically and records actualProvider = HEURISTIC', async () => {
