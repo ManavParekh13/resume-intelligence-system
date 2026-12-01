@@ -1,6 +1,5 @@
 import assert from 'assert';
 import { verificationEngine, createTokenRegex, detectVerbLevel } from '../modules/verification/verification.engine';
-import { ALL_TECH_VOCABULARY, VERB_LADDER } from '../modules/verification/vocabulary';
 import { MasterProfileData, BulletOptimizationItem } from '../types';
 
 async function runTest(name: string, fn: () => void | Promise<void>) {

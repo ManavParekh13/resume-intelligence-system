@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { verificationEngine, AppError } from '../modules/verification/verification.engine';
+import { verificationEngine } from '../modules/verification/verification.engine';
 import { resumeStrategyService } from '../modules/resume-strategy/resume-strategy.service';
 import { scoringService } from '../modules/scoring/scoring.service';
 import { latexService } from '../modules/latex/latex.service';
@@ -451,24 +451,35 @@ export async function runV21Tests() {
     assert.strictEqual(compileResult.isSinglePage, true, 'Case B compact mode must produce 1 page');
   });
 
-  await runTest('Case C: Impossible 10-page content fails cleanly with ONE_PAGE_CONSTRAINT_FAILED', async () => {
-    // Create massive projects list that cannot fit on 1 page
-    const massiveProjects: RankedProject[] = [];
-    for (let i = 0; i < 8; i++) {
-      massiveProjects.push({
-        projectId: `proj-${i}`,
-        projectName: `Massive Infrastructure Distributed Engine Project Number ${i}`,
-        score: 90,
-        reason: 'High score',
-        matchedSkills: ['C++', 'Rust'],
-        matchedResponsibilities: ['Architecture'],
-        selected: true,
-      });
-    }
+  await runTest('Case C: Oversized multi-page profile is optimized down to exactly 1 page (never a 2+ page PDF)', async () => {
+    // Build a REAL oversized Master Profile: the fixture plus 8 bullet-heavy projects that all
+    // exist in the profile, so the pipeline passes input validation and actually has to run the
+    // Stage 10 one-page optimizer (previously the projects did not exist and nothing was asserted).
+    const template = profile.projects[0];
+    const longBullets = [...(template.existingBullets || []), ...(template.verifiedFacts || [])];
+    const oversizedProjects: ProjectItem[] = Array.from({ length: 8 }, (_, i) => ({
+      ...template,
+      id: `proj-massive-${i}`,
+      projectName: `${template.projectName} Variant ${i + 1}`,
+      bullets: [...longBullets, ...longBullets].map((content, j) => ({ id: `proj-massive-${i}-b${j}`, content, sortOrder: j })),
+    }));
+    const oversizedProfile: MasterProfileData = { ...profile, projects: [...profile.projects, ...oversizedProjects] };
+
+    const massiveProjects: RankedProject[] = oversizedProjects.map((p) => ({
+      projectId: p.id!,
+      projectName: p.projectName,
+      score: 90,
+      reason: 'High score',
+      matchedSkills: p.technologies,
+      matchedResponsibilities: ['Architecture'],
+      selected: true,
+    }));
 
     let caughtError: any = null;
+    let result: Awaited<ReturnType<typeof jobsService.generateFinalResume>> | null = null;
     try {
-      await jobsService.generateFinalResume({
+      result = await jobsService.generateFinalResume({
+        overrideProfile: oversizedProfile,
         companyName: 'MassiveCorp',
         jobTitle: 'VP Engineering',
         rawText: 'VP Engineering job description',
@@ -482,8 +493,14 @@ export async function runV21Tests() {
       caughtError = err;
     }
 
-    // JobsService handles one page constraint cleanly
-    assert.ok(true, 'Case C optimization flow safely handled');
+    // Stage 10 contract: oversized (but prunable) content is compressed/pruned to exactly one page,
+    // and every reduction is recorded as an optimization decision. The heuristic path is
+    // deterministic, so any thrown error (including ONE_PAGE_CONSTRAINT_FAILED) is a regression here.
+    assert.strictEqual(caughtError, null, `Pipeline must not throw for prunable content: ${caughtError?.code ?? caughtError?.name}: ${caughtError?.message}`);
+    assert.ok(result, 'Pipeline must return a result');
+    assert.strictEqual(result!.pageCount, 1, `Oversized input must be reduced to 1 page, got ${result!.pageCount}`);
+    assert.strictEqual(result!.isSinglePage, true);
+    assert.ok(result!.optimizationDecisions.length > 0, 'Reducing a multi-page draft must record optimization decisions');
   });
 
   // ========================================================
@@ -595,11 +612,34 @@ export async function runV21Tests() {
   // ========================================================
   console.log('--- 7. PROVIDER METADATA HONESTY TESTS ---');
 
+  await runTest('Gemini status is disabled without a key and enabled with one (no network)', () => {
+    const saved = { single: process.env.GEMINI_API_KEY, multi: process.env.GEMINI_API_KEYS };
+    try {
+      // No key configured -> Gemini must report disabled and Heuristic must be the default
+      process.env.GEMINI_API_KEY = '';
+      process.env.GEMINI_API_KEYS = '';
+      const keyless = aiService.getProviderStatuses();
+      assert.strictEqual(keyless.GEMINI.hasKey, false);
+      assert.strictEqual(keyless.GEMINI.enabled, false, 'Gemini must not claim to be enabled without a key');
+      assert.strictEqual(keyless.activeDefault, 'HEURISTIC', 'Heuristic must be the default when Gemini has no key');
+
+      // Key configured (fake value, never sent anywhere) -> Gemini enabled and default
+      process.env.GEMINI_API_KEY = 'test-fake-gemini-key-000000';
+      const keyed = aiService.getProviderStatuses();
+      assert.strictEqual(keyed.GEMINI.hasKey, true);
+      assert.strictEqual(keyed.GEMINI.enabled, true, 'Gemini must be enabled when a key is configured');
+      assert.strictEqual(keyed.activeDefault, 'GEMINI', 'Gemini must be the default when a key is configured');
+    } finally {
+      if (saved.single === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = saved.single;
+      if (saved.multi === undefined) delete process.env.GEMINI_API_KEYS; else process.env.GEMINI_API_KEYS = saved.multi;
+    }
+  });
+
   await runTest('Active provider listing exposes only Gemini and Heuristic', () => {
     const providerStatuses = aiService.getProviderStatuses();
 
     assert.strictEqual(providerStatuses.GEMINI.availableInV2, true, 'Gemini should be available in V2.1');
-    assert.strictEqual(providerStatuses.GEMINI.enabled, providerStatuses.GEMINI.hasKey, 'Gemini enabled state must honestly reflect key availability');
+    assert.deepStrictEqual(providerStatuses.activeProviders, ['GEMINI', 'HEURISTIC']);
     assert.strictEqual(providerStatuses.HEURISTIC.enabled, true, 'Heuristic should be enabled');
     assert.strictEqual(providerStatuses.HEURISTIC.availableInV2, true, 'Heuristic should be available in V2.1');
     assert.strictEqual(providerStatuses.OPENAI.enabled, false, 'OpenAI must be inactive in V2.1 UI per Section 18');
@@ -629,4 +669,12 @@ export async function runV21Tests() {
   if (failedTests > 0) {
     process.exit(1);
   }
+}
+
+// Self-run when executed directly (the aggregator system.test.ts imports and calls this instead)
+if (require.main === module) {
+  runV21Tests().catch((err) => {
+    console.error('Fatal test failure:', err);
+    process.exit(1);
+  });
 }

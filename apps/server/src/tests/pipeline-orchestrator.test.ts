@@ -190,3 +190,11 @@ Responsibilities: Design high-throughput microservices, optimize database querie
     throw new Error(`${failedTests} pipeline orchestrator tests failed.`);
   }
 }
+
+// Self-run when executed directly (the aggregator system.test.ts imports and calls this instead)
+if (require.main === module) {
+  runPipelineTests().catch((err) => {
+    console.error('Fatal test failure:', err);
+    process.exit(1);
+  });
+}

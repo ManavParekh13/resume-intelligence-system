@@ -2,7 +2,6 @@ import assert from 'assert';
 import {
   ContentSelector,
   RelevanceScorer,
-  DEFAULT_SPACE_BUDGET,
 } from '../modules/selection';
 import {
   TEST_FIXTURE_COMPREHENSIVE_PROFILE,
@@ -182,6 +181,7 @@ export async function runSelectionTests() {
     assert.ok(selectedProjIds.includes('proj-order-matcher'), 'Order Matcher must be selected for Backend JD');
     // Irrelevant marketing role dropped
     assert.ok(omittedExpIds.includes('exp-marketing'), 'Marketing role must be dropped for Backend JD');
+    assert.ok(!selectedExpIds.includes('exp-marketing'), 'Marketing role must not also appear among selected experience');
 
     // Skills: Node.js, TypeScript, PostgreSQL, Redis should be present
     const backendSkills = backendSelection.selectedSkillsByCategory['Backend'] || [];
@@ -348,4 +348,12 @@ export async function runSelectionTests() {
   if (failed > 0) {
     throw new Error(`${failed} selection test(s) failed.`);
   }
+}
+
+// Self-run when executed directly (the aggregator system.test.ts imports and calls this instead)
+if (require.main === module) {
+  runSelectionTests().catch((err) => {
+    console.error('Fatal test failure:', err);
+    process.exit(1);
+  });
 }

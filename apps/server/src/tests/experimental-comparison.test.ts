@@ -45,3 +45,11 @@ export async function runExperimentalComparisonTests(): Promise<void> {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 }
+
+// Self-run when executed directly (the aggregator system.test.ts imports and calls this instead)
+if (require.main === module) {
+  runExperimentalComparisonTests().catch((err) => {
+    console.error('Fatal test failure:', err);
+    process.exit(1);
+  });
+}

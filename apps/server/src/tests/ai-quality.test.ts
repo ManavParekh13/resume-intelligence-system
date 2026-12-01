@@ -1,6 +1,6 @@
 import assert from 'assert';
 import { promptRegistry } from '../modules/ai/prompt.registry';
-import { PROMPT_VERSIONS, getBulletOptimizationPrompt, getJDAnalysisPrompt } from '../modules/ai/prompts';
+import { PROMPT_VERSIONS, getBulletOptimizationPrompt } from '../modules/ai/prompts';
 import { HeuristicProvider } from '../modules/ai/providers/heuristic.provider';
 import { verificationEngine } from '../modules/verification/verification.engine';
 import { JDAnalysis } from '../types';

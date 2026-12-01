@@ -137,7 +137,17 @@ export async function runDataEngineerRegressionTests(): Promise<void> {
     }
   });
 
+  console.log(`\n  DATA ENGINEER REGRESSION RESULTS: ${passed} PASSED, ${failed} FAILED`);
+
   if (failed > 0) {
     throw new Error(`Data Engineer regression suite failed: ${failed} failed tests`);
   }
+}
+
+// Self-run when executed directly (the aggregator system.test.ts imports and calls this instead)
+if (require.main === module) {
+  runDataEngineerRegressionTests().catch((err) => {
+    console.error('Fatal test failure:', err);
+    process.exit(1);
+  });
 }

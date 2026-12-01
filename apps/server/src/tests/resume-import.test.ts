@@ -1,7 +1,6 @@
 import assert from 'assert';
 import path from 'path';
 import fs from 'fs';
-import { v4 as uuidv4 } from 'uuid';
 import { PrismaClient } from '@prisma/client';
 import { resumeImportService } from '../modules/profile/resume-import.service';
 import { resumeParser } from '../modules/profile/resume-parser';
@@ -348,6 +347,10 @@ TECHNICAL SKILLS
 Languages: Rust
 `, 'HEURISTIC');
 
+    // The parser must really have extracted the new skill, otherwise "no mutation" would be vacuous
+    const parsedSkillNames = parsedNew.structured.skills.map((s: any) => s.name.value);
+    assert.ok(parsedSkillNames.includes('Rust'), `Parser must extract "Rust" (got: ${parsedSkillNames.join(', ')})`);
+
     // Verify Master Profile remains unmodified
     const masterAfter = await profileService.getMasterProfile();
     assert.strictEqual(masterAfter.skills.length, beforeCount, 'Master Profile must NOT be directly mutated during extraction');
@@ -482,13 +485,13 @@ Languages: Rust
     assert.ok(confirmRes.summary.provenanceCreated >= 1, 'VerifiedClaim provenance links must be created');
 
     // Verify claim exists in DB
+    // Scope the lookup to THIS import so the assertion can never be satisfied by a row from another test/run
     const claims = await prisma.verifiedClaim.findMany({
-      where: { claim: 'Rust Lang' },
-      orderBy: { approvedAt: 'desc' },
+      where: { claim: 'Rust Lang', sourceRef: { startsWith: `resume-import:${importRecord.id}:` } },
     });
-    assert.ok(claims.length >= 1, 'VerifiedClaim must be stored in database');
+    assert.strictEqual(claims.length, 1, 'Exactly one VerifiedClaim must be linked to this import');
     assert.ok(claims[0].context?.includes('Imported from resume'));
-    assert.ok(claims[0].sourceRef?.startsWith('resume-import:'));
+    assert.ok(claims[0].context?.includes("'confirm_test.pdf'"), 'Provenance context must name the source document');
   });
 
   await test('reject import does NOT mutate Master Profile and marks status REJECTED', async () => {
@@ -513,7 +516,7 @@ Languages: Rust
   // Cleanup temp files
   try {
     fs.rmSync(tempDir, { recursive: true, force: true });
-  } catch (e) {}
+  } catch { /* best-effort temp cleanup */ }
 
   console.log('\n======================================================');
   console.log(`  RESUME IMPORT TEST RESULTS: ${passed} PASSED, ${failed} FAILED`);
@@ -522,4 +525,12 @@ Languages: Rust
   if (failed > 0) {
     throw new Error(`${failed} Resume Import test(s) failed.`);
   }
+}
+
+// Self-run when executed directly (the aggregator system.test.ts imports and calls this instead)
+if (require.main === module) {
+  runResumeImportTests().catch((err) => {
+    console.error('Fatal test failure:', err);
+    process.exit(1);
+  });
 }

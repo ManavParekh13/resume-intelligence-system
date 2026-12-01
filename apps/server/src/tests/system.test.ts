@@ -1093,6 +1093,10 @@ Responsibilities: Design scalable microservices and optimize query performance.`
   // Run Phase C Data Engineer Relevance & Budget Regression Test Suite
   const { runDataEngineerRegressionTests } = await import('./data-engineer-regression.test');
   await runDataEngineerRegressionTests();
+
+  console.log('\n======================================================');
+  console.log('  ALL 11 TEST SUITES PASSED (V1 + 10 imported suites)');
+  console.log('======================================================\n');
 }
 
 main().catch((err) => {

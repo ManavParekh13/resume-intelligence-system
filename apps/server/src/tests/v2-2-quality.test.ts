@@ -6,13 +6,9 @@ import { verificationEngine } from '../modules/verification/verification.engine'
 import { scoringService } from '../modules/scoring/scoring.service';
 import { pdfService } from '../modules/pdf/pdf.service';
 import { latexService } from '../modules/latex/latex.service';
-import { jobsService } from '../modules/jobs/jobs.service';
-import { profileService } from '../modules/profile/profile.service';
-import { aiService } from '../modules/ai/ai.service';
 import {
   JDAnalysis,
   MasterProfileData,
-  ProjectItem,
   BulletOptimizationItem,
 } from '../types';
 

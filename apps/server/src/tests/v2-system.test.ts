@@ -1,6 +1,5 @@
 import assert from 'assert';
 import path from 'path';
-import { v4 as uuidv4 } from 'uuid';
 
 if (!process.env.DATABASE_URL) {
   const dbPath = path.resolve(__dirname, '../../prisma/dev.db').replace(/\\/g, '/');
@@ -13,21 +12,17 @@ import { bulletsService } from '../modules/bullets/bullets.service';
 import { resumeProfileService } from '../modules/resume-profile/resume-profile.service';
 import { coverageService } from '../modules/coverage/coverage.service';
 import { scoringService } from '../modules/scoring/scoring.service';
-import { verificationEngine, AppError } from '../modules/verification/verification.engine';
+import { verificationEngine } from '../modules/verification/verification.engine';
 import { latexService } from '../modules/latex/latex.service';
-import { jobsService } from '../modules/jobs/jobs.service';
 import { resumeStrategyService } from '../modules/resume-strategy/resume-strategy.service';
-import { aiService } from '../modules/ai/ai.service';
 import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 import { TEST_FIXTURE_PROFILE, TEST_FIXTURE_BACKEND_JD } from '../fixtures/candidate.fixture';
 import {
   JDAnalysis,
   MasterProfileData,
-  RankedProject,
   BulletOptimizationItem,
   ResumeContentPayload,
-  ResumeProfileData,
 } from '../types';
 
 let passed = 0;
@@ -585,7 +580,7 @@ Responsibilities: Design distributed high-concurrency payment APIs.`;
   if (customProfileId) {
     try {
       await resumeProfileService.deleteProfile(customProfileId);
-    } catch (e) {}
+    } catch { /* best-effort test cleanup */ }
   }
 
   console.log('\n======================================================');
@@ -595,4 +590,12 @@ Responsibilities: Design distributed high-concurrency payment APIs.`;
   if (failed > 0) {
     throw new Error(`${failed} V2 test(s) failed.`);
   }
+}
+
+// Self-run when executed directly (the aggregator system.test.ts imports and calls this instead)
+if (require.main === module) {
+  runV2Tests().catch((err) => {
+    console.error('Fatal test failure:', err);
+    process.exit(1);
+  });
 }
