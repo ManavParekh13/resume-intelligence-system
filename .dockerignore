@@ -1,0 +1,19 @@
+# Keep the Docker build context small and free of secrets / local state
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+bin
+storage
+apps/server/storage
+apps/server/.pgdata
+apps/server/prisma/*.db
+apps/server/prisma/*.db-journal
+# The backend image only needs the client's package.json (npm workspaces lockfile)
+apps/client/*
+!apps/client/package.json
+docs
+*.log
