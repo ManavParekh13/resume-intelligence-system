@@ -2,6 +2,21 @@ import { JDAnalysis } from './job.types';
 
 export type AIProviderType = 'OPENAI' | 'CLAUDE' | 'GEMINI' | 'HEURISTIC';
 
+/** One entry of GET /api/jobs/providers (mirrors server aiService.getProviderStatuses()). */
+export interface ProviderStatus {
+  enabled: boolean;
+  hasKey: boolean;
+  name: string;
+  model: string;
+  availableInV2: boolean;
+}
+
+/** Response body `providers` of GET /api/jobs/providers. */
+export type ProviderStatuses = Record<AIProviderType, ProviderStatus> & {
+  activeProviders: AIProviderType[];
+  activeDefault: AIProviderType;
+};
+
 export interface ProviderExecutionResult {
   provider: string;
   model: string;

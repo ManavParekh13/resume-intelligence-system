@@ -13,7 +13,9 @@ import {
   MasterProfileData,
   ResumeProfileData,
   JDCoverageReport,
+  ProviderStatuses,
 } from '../../types';
+import { pickDefaultProvider } from '../../services/provider-selection';
 
 export function useGenerateResume() {
   const [currentStep, setCurrentStep] = useState<number>(1);
@@ -33,7 +35,7 @@ export function useGenerateResume() {
 
   // Profile status & state
   const [profile, setProfile] = useState<MasterProfileData | null>(null);
-  const [providers, setProviders] = useState<any>(null);
+  const [providers, setProviders] = useState<ProviderStatuses | null>(null);
 
   // Presentation Profiles
   const [resumeProfiles, setResumeProfiles] = useState<ResumeProfileData[]>([]);
@@ -77,11 +79,7 @@ export function useGenerateResume() {
       setProfile(p);
       const provs = await api.getProviders();
       setProviders(provs);
-      if (provs?.providers?.GEMINI?.active && provs?.providers?.GEMINI?.hasKey) {
-        setSelectedProvider('GEMINI');
-      } else {
-        setSelectedProvider('HEURISTIC');
-      }
+      setSelectedProvider(pickDefaultProvider(provs));
       const profs = await api.getResumeProfiles();
       setResumeProfiles(profs);
       if (profs.length > 0) {

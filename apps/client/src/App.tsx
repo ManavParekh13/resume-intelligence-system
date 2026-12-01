@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Sidebar, NavTab } from './components/Sidebar';
 import { DashboardPage } from './pages/DashboardPage';
 import { MasterProfilePage } from './pages/MasterProfilePage';
@@ -8,13 +8,23 @@ import { SettingsPage } from './pages/SettingsPage';
 import { ResumeProfilesPage } from './pages/ResumeProfilesPage';
 import { BulletLibraryPage } from './pages/BulletLibraryPage';
 import { ResumeVersionsPage } from './pages/ResumeVersionsPage';
-import { GeneratedResumeItem } from './types';
+import { AIProviderType, GeneratedResumeItem } from './types';
 import { Sparkles, X, Download, FileText } from 'lucide-react';
 import { api } from './services/api';
+import { pickDefaultProvider } from './services/provider-selection';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [selectedResumeForModal, setSelectedResumeForModal] = useState<GeneratedResumeItem | null>(null);
+  const [activeProvider, setActiveProvider] = useState<AIProviderType | null>(null);
+
+  // Show the provider the server will really use (Heuristic when no Gemini key), not a hard-coded label
+  useEffect(() => {
+    api
+      .getProviders()
+      .then((statuses) => setActiveProvider(pickDefaultProvider(statuses)))
+      .catch((err) => console.error('Failed to load provider status:', err));
+  }, []);
 
   const getPageTitle = () => {
     switch (activeTab) {
@@ -43,8 +53,7 @@ export function App() {
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        systemReady={true}
-        activeProvider="GEMINI"
+        activeProvider={activeProvider}
       />
 
       {/* Main Content Area */}

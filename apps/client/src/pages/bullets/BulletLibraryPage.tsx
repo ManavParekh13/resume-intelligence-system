@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../../services/api';
 import { BulletItem } from '../../types';
 import { BookOpen, Plus } from 'lucide-react';
@@ -25,7 +25,7 @@ export const BulletLibraryPage: React.FC = () => {
     verificationStatus: 'verified',
   });
 
-  const loadBullets = async () => {
+  const loadBullets = useCallback(async () => {
     try {
       setLoading(true);
       const data = await api.getBullets({
@@ -39,11 +39,11 @@ export const BulletLibraryPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [searchQuery, techFilter, statusFilter]);
 
   useEffect(() => {
     loadBullets();
-  }, [searchQuery, techFilter, statusFilter]);
+  }, [loadBullets]);
 
   const handleSaveNewBullet = async () => {
     try {

@@ -3,10 +3,8 @@ import {
   Sparkles,
   Layers,
   FileText,
-  CheckCircle2,
   BookOpen,
   ArrowRight,
-  TrendingUp,
   Clock,
   Briefcase,
   ShieldCheck,
@@ -14,7 +12,7 @@ import {
   Download,
 } from 'lucide-react';
 import { api } from '../services/api';
-import { GeneratedResumeItem, ProfileMetrics } from '../types';
+import { GeneratedResumeItem } from '../types';
 
 interface DashboardPageProps {
   onStartGenerate: () => void;
@@ -22,7 +20,6 @@ interface DashboardPageProps {
 }
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({ onStartGenerate, onViewResume }) => {
-  const [metrics, setMetrics] = useState<ProfileMetrics | null>(null);
   const [resumes, setResumes] = useState<GeneratedResumeItem[]>([]);
   const [profilesCount, setProfilesCount] = useState<number>(0);
   const [jdsCount, setJdsCount] = useState<number>(0);
@@ -30,12 +27,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onStartGenerate, o
   const [verifiedClaimsCount, setVerifiedClaimsCount] = useState<number>(0);
   const [bulletsCount, setBulletsCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
+  // Placeholder while data loads, so the tiles never flash a misleading "0"
+  const display = (n: number) => (loading ? '—' : n);
 
   useEffect(() => {
     async function loadData() {
       try {
-        const [m, r, profs, jds, vers, bullets, profileData] = await Promise.all([
-          api.getCompleteness().catch(() => null),
+        const [r, profs, jds, vers, bullets, profileData] = await Promise.all([
           api.getResumes().catch(() => []),
           api.getResumeProfiles().catch(() => []),
           api.getJobDescriptions().catch(() => []),
@@ -43,7 +41,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onStartGenerate, o
           api.getBullets().catch(() => []),
           api.getProfile().catch(() => null),
         ]);
-        setMetrics(m);
         setResumes(r);
         setProfilesCount(profs.length);
         setJdsCount(jds.length);
@@ -99,7 +96,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onStartGenerate, o
               <Layers className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-2xl font-bold text-slate-900">{profilesCount}</p>
+          <p className="text-2xl font-bold text-slate-900">{display(profilesCount)}</p>
           <p className="text-[10px] text-slate-400 mt-1">Presentation strategies</p>
         </div>
 
@@ -111,7 +108,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onStartGenerate, o
               <Briefcase className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-2xl font-bold text-slate-900">{jdsCount}</p>
+          <p className="text-2xl font-bold text-slate-900">{display(jdsCount)}</p>
           <p className="text-[10px] text-slate-400 mt-1">Persistent workspaces</p>
         </div>
 
@@ -123,7 +120,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onStartGenerate, o
               <FileText className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-2xl font-bold text-slate-900">{versionsCount || resumes.length}</p>
+          <p className="text-2xl font-bold text-slate-900">{display(versionsCount || resumes.length)}</p>
           <p className="text-[10px] text-slate-400 mt-1">Immutable snapshots</p>
         </div>
 
@@ -135,7 +132,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onStartGenerate, o
               <ShieldCheck className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-2xl font-bold text-slate-900">{verifiedClaimsCount}</p>
+          <p className="text-2xl font-bold text-slate-900">{display(verifiedClaimsCount)}</p>
           <p className="text-[10px] text-slate-400 mt-1">Master Profile facts</p>
         </div>
 
@@ -147,7 +144,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onStartGenerate, o
               <BookOpen className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-2xl font-bold text-slate-900">{bulletsCount}</p>
+          <p className="text-2xl font-bold text-slate-900">{display(bulletsCount)}</p>
           <p className="text-[10px] text-slate-400 mt-1">Approved reusable bullets</p>
         </div>
       </div>
@@ -167,7 +164,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onStartGenerate, o
           </button>
         </div>
 
-        {resumes.length === 0 ? (
+        {loading ? (
+          <div className="p-12 text-center text-xs text-slate-500">Loading resumes…</div>
+        ) : resumes.length === 0 ? (
           <div className="p-12 text-center">
             <div className="w-12 h-12 rounded-full bg-slate-50 border border-slate-200 mx-auto flex items-center justify-center text-slate-400 mb-3">
               <FileText className="w-6 h-6" />

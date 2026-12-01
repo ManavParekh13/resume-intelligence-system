@@ -8,6 +8,7 @@ import {
   AIProviderType,
   JobDescriptionWorkspace,
   JDCoverageReport,
+  ProviderStatuses,
 } from '../types';
 import { BASE_URL, handleApiResponse } from './api-client';
 
@@ -154,9 +155,9 @@ export const jobsApi = {
     return json.resume;
   },
 
-  async getProviders() {
+  async getProviders(): Promise<ProviderStatuses> {
     const res = await fetch(`${BASE_URL}/jobs/providers`);
-    const json = await handleApiResponse<{ providers: any }>(res, 'Failed to fetch provider status');
+    const json = await handleApiResponse<{ providers: ProviderStatuses }>(res, 'Failed to fetch provider status');
     return json.providers;
   },
 

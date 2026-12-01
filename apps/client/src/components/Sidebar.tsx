@@ -25,16 +25,11 @@ export type NavTab =
 interface SidebarProps {
   activeTab: NavTab;
   setActiveTab: (tab: NavTab) => void;
-  systemReady?: boolean;
-  activeProvider?: string;
+  /** Provider the server will use by default; null while loading or if the status call failed. */
+  activeProvider: string | null;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({
-  activeTab,
-  setActiveTab,
-  systemReady = true,
-  activeProvider = 'GEMINI',
-}) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, activeProvider }) => {
   const navItems = [
     { id: 'dashboard' as NavTab, label: 'Dashboard', icon: LayoutDashboard },
     { id: 'profile' as NavTab, label: 'Master Profile', icon: UserCheck },
@@ -110,7 +105,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="flex items-center justify-between text-[11px] text-slate-500">
           <span>Active Provider:</span>
           <span className="font-mono text-[10px] font-bold text-slate-700 bg-white px-1.5 py-0.5 rounded border border-slate-200">
-            {activeProvider}
+            {activeProvider ?? '—'}
           </span>
         </div>
       </div>

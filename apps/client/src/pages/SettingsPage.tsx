@@ -1,19 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Sliders,
   ShieldCheck,
-  Cpu,
   Key,
   CheckCircle2,
   XCircle,
   Terminal,
   Database,
-  Layers,
 } from 'lucide-react';
 import { api } from '../services/api';
+import { ProviderStatuses } from '../types';
 
 export const SettingsPage: React.FC = () => {
-  const [providers, setProviders] = useState<any>(null);
+  const [providers, setProviders] = useState<ProviderStatuses | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -103,7 +101,15 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-3">
-                {prov.status ? (
+                {loading ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
+                    Checking…
+                  </span>
+                ) : !providers ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200">
+                    <XCircle className="w-3.5 h-3.5 text-amber-600" /> Status unavailable (server unreachable)
+                  </span>
+                ) : prov.status ? (
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Key Configured
                   </span>

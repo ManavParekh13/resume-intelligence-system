@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FileCode, CheckCircle, Info, Copy, Layers, Save, RefreshCw } from 'lucide-react';
+import { FileCode, CheckCircle, Copy, Layers, Save, RefreshCw } from 'lucide-react';
 import { api } from '../services/api';
 
 export const TemplatesPage: React.FC = () => {

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { api } from '../../services/api';
 import { ResumeProfileData, ResumeProfileVersionItem } from '../../types';
 
@@ -31,24 +31,25 @@ export const useResumeProfiles = () => {
     },
   });
 
-  const loadProfiles = async () => {
+  const loadProfiles = useCallback(async () => {
     try {
       setLoading(true);
       const data = await api.getResumeProfiles();
       setProfiles(data);
-      if (data.length > 0 && !selectedProfile) {
-        setSelectedProfile(data[0]);
+      // Functional update: reads the latest selection instead of a stale closure value
+      if (data.length > 0) {
+        setSelectedProfile((prev) => prev ?? data[0]);
       }
     } catch (err: any) {
       setStatusMessage({ type: 'error', text: err.message || 'Failed to load profiles' });
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadProfiles();
-  }, []);
+  }, [loadProfiles]);
 
   const loadHistory = async (profileId: string) => {
     try {
