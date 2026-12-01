@@ -9,6 +9,7 @@ import {
   JobDescriptionWorkspace,
   JDCoverageReport,
   ProviderStatuses,
+  HealthStatus,
 } from '../types';
 import { BASE_URL, handleApiResponse } from './api-client';
 
@@ -159,6 +160,13 @@ export const jobsApi = {
     const res = await fetch(`${BASE_URL}/jobs/providers`);
     const json = await handleApiResponse<{ providers: ProviderStatuses }>(res, 'Failed to fetch provider status');
     return json.providers;
+  },
+
+  /** Server health. A 503 (database down) still carries a JSON body, so it is returned, not thrown. */
+  async getHealth(): Promise<HealthStatus> {
+    const res = await fetch(`${BASE_URL}/health`);
+    if (!res.ok && res.status !== 503) throw new Error(`Health check failed (HTTP ${res.status})`);
+    return (await res.json()) as HealthStatus;
   },
 
   getPdfUrl(fileName: string, download = false) {

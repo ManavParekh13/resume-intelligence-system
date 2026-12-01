@@ -17,6 +17,15 @@ export type ProviderStatuses = Record<AIProviderType, ProviderStatus> & {
   activeDefault: AIProviderType;
 };
 
+/** GET /api/health (200 when the database answers, 503 when it is down). */
+export interface HealthStatus {
+  status: 'ok' | 'degraded';
+  db: 'ok' | 'down';
+  version: string;
+  latexCompiler: { type: string; ready: boolean };
+  aiProviders: ProviderStatuses;
+}
+
 export interface ProviderExecutionResult {
   provider: string;
   model: string;

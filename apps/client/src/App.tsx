@@ -17,13 +17,18 @@ export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [selectedResumeForModal, setSelectedResumeForModal] = useState<GeneratedResumeItem | null>(null);
   const [activeProvider, setActiveProvider] = useState<AIProviderType | null>(null);
+  const [compilerReady, setCompilerReady] = useState<boolean | null>(null);
 
-  // Show the provider the server will really use (Heuristic when no Gemini key), not a hard-coded label
+  // One health call drives the sidebar: the provider the server will really use and whether the
+  // LaTeX compiler can actually run (no hard-coded labels)
   useEffect(() => {
     api
-      .getProviders()
-      .then((statuses) => setActiveProvider(pickDefaultProvider(statuses)))
-      .catch((err) => console.error('Failed to load provider status:', err));
+      .getHealth()
+      .then((health) => {
+        setActiveProvider(pickDefaultProvider(health.aiProviders));
+        setCompilerReady(health.latexCompiler.ready);
+      })
+      .catch((err) => console.error('Failed to load server health:', err));
   }, []);
 
   const getPageTitle = () => {
@@ -54,6 +59,7 @@ export function App() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         activeProvider={activeProvider}
+        compilerReady={compilerReady}
       />
 
       {/* Main Content Area */}

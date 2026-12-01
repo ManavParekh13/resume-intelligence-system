@@ -1,11 +1,12 @@
 import type { AIProviderType, ProviderStatuses } from '../types';
 
 /**
- * Provider pre-selected on the Generate page.
- * Gemini only when the server reports it enabled AND keyed; otherwise the offline Heuristic
- * provider, which always works (no key, no network).
+ * Provider pre-selected in the UI: the server's `activeDefault` (which honours DEFAULT_AI_PROVIDER
+ * and key availability), as long as that provider reports itself enabled. Otherwise the offline
+ * Heuristic provider, which always works (no key, no network).
  */
 export function pickDefaultProvider(statuses: ProviderStatuses | null | undefined): AIProviderType {
-  const gemini = statuses?.GEMINI;
-  return gemini?.enabled && gemini.hasKey ? 'GEMINI' : 'HEURISTIC';
+  const preferred = statuses?.activeDefault;
+  if (preferred && statuses?.[preferred]?.enabled) return preferred;
+  return 'HEURISTIC';
 }

@@ -9,6 +9,7 @@ import {
   FileCode,
   Settings,
   CheckCircle2,
+  XCircle,
   Terminal,
 } from 'lucide-react';
 
@@ -27,9 +28,11 @@ interface SidebarProps {
   setActiveTab: (tab: NavTab) => void;
   /** Provider the server will use by default; null while loading or if the status call failed. */
   activeProvider: string | null;
+  /** Whether the server's LaTeX compiler (Tectonic) can run; null while loading / unknown. */
+  compilerReady: boolean | null;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, activeProvider }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, activeProvider, compilerReady }) => {
   const navItems = [
     { id: 'dashboard' as NavTab, label: 'Dashboard', icon: LayoutDashboard },
     { id: 'profile' as NavTab, label: 'Master Profile', icon: UserCheck },
@@ -98,9 +101,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, activ
             <Terminal className="w-3.5 h-3.5 text-slate-400" />
             <span>LaTeX Compiler</span>
           </div>
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-            <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Tectonic
-          </span>
+          {compilerReady === null ? (
+            <span className="text-[10px] font-semibold text-slate-500 px-1.5 py-0.5">—</span>
+          ) : compilerReady ? (
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Tectonic
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+              <XCircle className="w-3 h-3 text-amber-600" /> Unavailable
+            </span>
+          )}
         </div>
         <div className="flex items-center justify-between text-[11px] text-slate-500">
           <span>Active Provider:</span>
