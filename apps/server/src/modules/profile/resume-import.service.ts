@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import path from 'path';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
 import {
   ResumeImportRecord,
   ConfirmImportPayload,
@@ -11,8 +11,6 @@ import { resumeParser } from './resume-parser';
 import { resumeConflictDetector } from './resume-conflict-detector';
 import { validateUploadFile, extractDocumentRawText } from './import/file-extractor';
 import { processConfirmImport } from './import/import-confirmer';
-
-const prisma = new PrismaClient();
 
 export class ResumeImportService {
   /**

@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../../lib/prisma';
 import {
   MasterProfileData,
   ResumeContentPayload,
@@ -15,8 +15,6 @@ import { resumeProfileService } from '../../resume-profile/resume-profile.servic
 import { versionsService } from '../../versions/versions.service';
 import { auditService } from '../../audit/audit.service';
 import { PROMPT_VERSIONS } from '../../ai/prompts';
-
-const prisma = new PrismaClient();
 
 export interface Stage14PersistenceInput {
   payload: GenerateFinalResumeInput;

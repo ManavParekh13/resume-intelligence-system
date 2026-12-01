@@ -1,7 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
 import { auditService } from '../audit/audit.service';
-
-const prisma = new PrismaClient();
 
 /**
  * SECTION 21 SAFETY: Invalidate dependent bullets when Master Profile evidence is deleted or changed.

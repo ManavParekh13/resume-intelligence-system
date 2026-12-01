@@ -1,16 +1,17 @@
-version: '3.8'
-
+# Optional local PostgreSQL in Docker (needs hardware virtualization). Without Docker, use
+# `npm run db:local` in apps/server instead (embedded PostgreSQL, no install needed).
+# Local-only credentials; override with POSTGRES_PASSWORD in your shell or a .env file.
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     container_name: resume_intelligence_db
-    restart: always
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password123
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: resume_intelligence
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 

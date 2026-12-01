@@ -1,9 +1,7 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
 import { ResumeContentPayload } from '../../types';
 import { JAKES_RESUME_CANONICAL_LATEX } from '../templates/templates.constants';
 import { SkillNormalizer } from '../profile/skill-normalizer';
-
-const prisma = new PrismaClient();
 
 import {
   escapeLatexText,

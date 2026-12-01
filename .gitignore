@@ -42,3 +42,6 @@ apps/server/storage/
 # System files
 .DS_Store
 Thumbs.db
+
+# Local embedded PostgreSQL data (npm run db:local)
+apps/server/.pgdata/

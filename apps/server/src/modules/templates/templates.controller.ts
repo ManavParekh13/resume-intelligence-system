@@ -1,8 +1,6 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
 import { JAKES_RESUME_CANONICAL_LATEX } from './templates.constants';
-
-const prisma = new PrismaClient();
 
 export class TemplatesController {
   async getTemplates(req: Request, res: Response) {

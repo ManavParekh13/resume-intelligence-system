@@ -3,9 +3,13 @@ generator client {
   binaryTargets = ["native", "debian-openssl-1.1.x", "debian-openssl-3.0.x", "linux-musl-openssl-3.0.x"]
 }
 
+// PostgreSQL everywhere (local, CI and production on Neon) so tests run against the same engine as prod.
+// DATABASE_URL: the app's connection (Neon: the pooled "-pooler" host).
+// DIRECT_URL:   used by Prisma Migrate (Neon: the direct, non-pooled host). Locally both can be the same.
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {

@@ -1,9 +1,7 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
 import { ResumeProfileData, ResumeProfileVersionData, ProjectWeightsOverride } from '../../types';
 import { auditService } from '../audit/audit.service';
 import { profileService } from '../profile/profile.service';
-
-const prisma = new PrismaClient();
 
 export const DEFAULT_PROJECT_WEIGHTS: ProjectWeightsOverride = {
   skillMatch: 0.30,

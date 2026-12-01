@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
 import { aiService } from '../ai/ai.service';
 import { PROMPT_VERSIONS } from '../ai/prompts';
 import { profileService } from '../profile/profile.service';
@@ -14,8 +14,6 @@ import {
   ConsensusResultData,
 } from '../../types';
 import { calculateAgreementAndFindings, synthesizeConsensusData } from './consensus-calculator';
-
-const prisma = new PrismaClient();
 
 // In-memory deterministic provider result cache (Section 58 & 59)
 const providerResultCache = new Map<string, { run: ProviderRunItem; timestamp: number }>();
@@ -228,8 +226,6 @@ export class ComparisonService {
       strategyDifferences.technicalEmphasis[prov] = norm.requiredSkills.slice(0, 4);
       strategyDifferences.responsibilityEmphasis[prov] = norm.responsibilities.slice(0, 3);
     }
-
-
 
     const failedRuns = runResults.filter(r => r.status === 'failed');
     const summary = failedRuns.length === 0

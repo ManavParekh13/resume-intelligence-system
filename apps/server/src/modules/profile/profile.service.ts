@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
 import { SkillNormalizer } from './skill-normalizer';
 import {
   MasterProfileData,
@@ -15,7 +15,6 @@ import {
 import { ProfileCrudService } from './profile.crud';
 import { extractCandidateEvidence } from './profile.evidence';
 
-const prisma = new PrismaClient();
 const DEFAULT_USER_EMAIL = 'candidate@local.dev';
 
 export class ProfileService {

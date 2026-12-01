@@ -1,9 +1,7 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../../lib/prisma';
 import { ConfirmImportPayload, ExtractedResumeProfile } from '../../../types';
 import { profileService } from '../profile.service';
 import { confirmExperiencesAndProjects } from './import-experience-project';
-
-const prisma = new PrismaClient();
 
 export async function processConfirmImport(
   importId: string,

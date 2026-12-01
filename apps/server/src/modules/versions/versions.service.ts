@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
 import {
   ResumeVersionItem,
   ResumeVersionDiff,
@@ -13,8 +13,6 @@ import {
   JDCoverageReport,
 } from '../../types';
 import { auditService } from '../audit/audit.service';
-
-const prisma = new PrismaClient();
 
 export class VersionsService {
   /**

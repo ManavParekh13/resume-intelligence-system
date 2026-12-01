@@ -1,11 +1,9 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
 import { BulletLibraryItem, MasterProfileData, JDAnalysis } from '../../types';
 import { auditService } from '../audit/audit.service';
 import { profileService } from '../profile/profile.service';
 import { verificationEngine } from '../verification/verification.engine';
 import { invalidateBulletsForEvidence } from './bullets.invalidator';
-
-const prisma = new PrismaClient();
 
 export class BulletsService {
   /**

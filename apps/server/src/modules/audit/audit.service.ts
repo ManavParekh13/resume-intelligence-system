@@ -1,7 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
 import { AuditLogItem } from '../../types';
-
-const prisma = new PrismaClient();
 
 export class AuditService {
   async log(entry: {

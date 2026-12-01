@@ -10,10 +10,11 @@
     "dev": "concurrently -n \"SERVER,CLIENT\" -c \"blue,cyan\" \"npm run dev --workspace=apps/server\" \"npm run dev --workspace=apps/client\"",
     "build": "npm run build --workspaces",
     "db:generate": "npm run db:generate --workspace=apps/server",
-    "db:push": "npm run db:push --workspace=apps/server",
+    "db:local": "npm run db:local --workspace=apps/server",
+    "db:migrate": "npm run db:migrate --workspace=apps/server",
     "db:seed": "npm run db:seed --workspace=apps/server",
     "test": "npm run test --workspaces",
-    "lint": "eslint . --max-warnings 339",
+    "lint": "eslint . --max-warnings 338",
     "typecheck": "npm run typecheck --workspaces"
   },
   "engines": {
