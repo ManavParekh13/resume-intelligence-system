@@ -1,13 +1,10 @@
 import {
-  MasterProfileData,
-  JDAnalysis,
   ExperienceItem,
   ProjectItem,
   EducationItem,
   LeadershipItem,
   CertificationItem,
   SkillItem,
-  ContentSelectionItem,
   ContentSelectionReport,
 } from '../../types';
 

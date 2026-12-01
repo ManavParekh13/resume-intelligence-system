@@ -1,4 +1,3 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { geminiKeyManager } from '../gemini-key-manager';
 import { IAIProvider, BulletOptimizationInputEntry } from '../ai.interface';
 import {

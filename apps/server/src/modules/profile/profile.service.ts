@@ -11,7 +11,6 @@ import {
   CertificationItem,
   LeadershipItem,
   CandidateEvidence,
-  VerifiedClaimItem,
 } from '../../types';
 import { ProfileCrudService } from './profile.crud';
 import { extractCandidateEvidence } from './profile.evidence';

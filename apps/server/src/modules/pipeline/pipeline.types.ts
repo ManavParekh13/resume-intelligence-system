@@ -3,7 +3,6 @@ import {
   RankedProject,
   BulletOptimizationItem,
   VerificationResult,
-  ResumeContentPayload,
   ATSScoreBreakdown,
   AIProviderType,
   ResumeStrategy,

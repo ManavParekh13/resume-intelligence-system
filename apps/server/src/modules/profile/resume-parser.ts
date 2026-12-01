@@ -66,15 +66,10 @@ export class ResumeParser {
       actualProvider = 'HEURISTIC';
       modelName = 'deterministic-rules-engine';
     } else {
-      // AI Extraction
-      try {
-        const aiResult = await this.callAiExtraction(sourceText, actualProvider);
-        rawExtracted = aiResult.data;
-        modelName = aiResult.model;
-      } catch (err: any) {
-        // Honest error - RIS never does silent fallback
-        throw err;
-      }
+      // AI Extraction. Errors propagate unchanged: RIS never silently falls back to another provider.
+      const aiResult = await this.callAiExtraction(sourceText, actualProvider);
+      rawExtracted = aiResult.data;
+      modelName = aiResult.model;
     }
 
     // 2. Normalize and blend with deterministic facts + anti-hallucination validation

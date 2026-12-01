@@ -131,7 +131,7 @@ export class ProfileCrudService {
     const deleted = await this.prisma.skill.delete({ where: { id } });
     try {
       await invalidateBulletsForEvidence(id, deleted.name);
-    } catch (e) {
+    } catch {
       // Non-blocking
     }
     return deleted;

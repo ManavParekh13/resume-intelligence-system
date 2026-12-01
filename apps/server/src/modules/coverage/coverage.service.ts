@@ -5,8 +5,6 @@ import {
   JDCoverageReport,
   RequirementCoverageItem,
   CoverageCategory,
-  RequirementType,
-  EvidenceLevel,
 } from '../../types';
 import { scoringService } from '../scoring/scoring.service';
 import { REQUIREMENT_TAXONOMY } from './coverage.taxonomy';
@@ -137,7 +135,7 @@ export class CoverageService {
     let clusterScoreSum = 0;
     const totalClusters = Object.keys(clusters).length;
 
-    for (const [clusterKey, clusterItems] of Object.entries(clusters)) {
+    for (const clusterItems of Object.values(clusters)) {
       const parentItem = clusterItems.find(i => i.type === 'Parent Skill') || clusterItems[0];
       const childItems = clusterItems.filter(i => i !== parentItem);
 

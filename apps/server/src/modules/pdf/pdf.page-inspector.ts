@@ -35,7 +35,7 @@ export function extractPdfPageCount(buf: Buffer): number {
         }
         const p = decomp.match(/\/Type\s*\/Page\b/g);
         if (p && p.length > maxCount) maxCount = p.length;
-      } catch (e) {
+      } catch {
         // Non-deflate stream, ignore safely
       }
     }

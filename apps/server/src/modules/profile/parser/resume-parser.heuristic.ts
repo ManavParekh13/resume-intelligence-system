@@ -232,7 +232,7 @@ export function heuristicExtraction(text: string): any {
   const experience: any[] = [];
   const expLines = sections.experience;
   if (expLines.length > 0) {
-    let currentExp: any = {
+    const currentExp: any = {
       company: '',
       role: '',
       location: 'Remote',
@@ -276,7 +276,7 @@ export function heuristicExtraction(text: string): any {
   const projects: any[] = [];
   const projLines = sections.projects;
   if (projLines.length > 0) {
-    let currentProj: any = {
+    const currentProj: any = {
       projectName: '',
       shortDesc: '',
       technologies: [],

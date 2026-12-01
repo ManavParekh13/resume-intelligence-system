@@ -20,7 +20,7 @@ export class JobsController {
       // Clean up uploaded temp file
       try {
         fs.unlinkSync(filePath);
-      } catch (e) {
+      } catch {
         // ignore
       }
 
@@ -31,7 +31,7 @@ export class JobsController {
       });
     } catch (err: any) {
       if (req.file && fs.existsSync(req.file.path)) {
-        try { fs.unlinkSync(req.file.path); } catch (e) {}
+        try { fs.unlinkSync(req.file.path); } catch { /* best-effort: temp upload may already be gone */ }
       }
       res.status(500).json({ success: false, error: err.message });
     }

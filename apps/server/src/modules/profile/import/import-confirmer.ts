@@ -41,7 +41,7 @@ export async function processConfirmImport(
         addToMasterProfile: false,
       });
       provenanceCount++;
-    } catch (e) {
+    } catch {
       // Non-blocking
     }
   };

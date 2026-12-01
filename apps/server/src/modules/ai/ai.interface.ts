@@ -5,7 +5,6 @@ import {
   BulletOptimizationItem,
   VerificationResult,
   MasterProfileData,
-  ExperienceItem,
 } from '../../types';
 
 export interface BulletOptimizationInputEntry {

@@ -30,7 +30,7 @@ export class ResumeImportController {
       // Clean up temp file
       try {
         if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-      } catch (e) {
+      } catch {
         // ignore
       }
 
@@ -42,7 +42,7 @@ export class ResumeImportController {
     } catch (err: any) {
       try {
         if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-      } catch (e) {
+      } catch {
         // ignore
       }
       res.status(err.message?.includes('Unsupported') || err.message?.includes('valid') ? 400 : 500).json({

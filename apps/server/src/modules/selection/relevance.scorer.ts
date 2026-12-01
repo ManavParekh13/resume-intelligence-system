@@ -2,18 +2,10 @@ import {
   JDAnalysis,
   ExperienceItem,
   ProjectItem,
-  EducationItem,
-  LeadershipItem,
-  CertificationItem,
-  SkillItem,
 } from '../../types';
 import {
   ScoredExperience,
   ScoredProject,
-  ScoredEducation,
-  ScoredLeadership,
-  ScoredCertification,
-  ScoredSkill,
 } from './selection.types';
 import { scoringService } from '../scoring/scoring.service';
 
@@ -54,7 +46,6 @@ export class RelevanceScorer {
     const title = `${exp.role} at ${exp.company}`;
     const recencyDate = this.parseRecencyDate(exp.endDate || exp.startDate);
 
-    const jdRequiredSkills = new Set(jd.required_skills.map(s => s.toLowerCase().trim()));
     const jdPreferredSkills = new Set([
       ...jd.preferred_skills,
       ...jd.languages,
@@ -63,7 +54,6 @@ export class RelevanceScorer {
       ...jd.tools,
       ...jd.cloud,
     ].map(s => s.toLowerCase().trim()));
-    const jdDomain = new Set(jd.domain_keywords.map(d => d.toLowerCase().trim()));
 
     const expTechs: string[] = Array.isArray(exp.technologies)
       ? exp.technologies

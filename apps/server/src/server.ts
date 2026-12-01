@@ -112,7 +112,7 @@ app.use('/api/resumes/versions', versionsRoutes);
 app.use('/api/audit-log', auditRoutes);
 
 // Global Error Handler (Sanitized - no stack traces or API keys exposed)
-app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   console.error('[SERVER ERROR]:', err?.message || err);
   const status = err.statusCode || err.status || (err.code === 'UNRESOLVED_CLAIMS' ? 422 : 500);
   res.status(status).json({

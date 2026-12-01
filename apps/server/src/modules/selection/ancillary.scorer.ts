@@ -18,7 +18,7 @@ import { parseRecencyDate, isDegreeLevel, isSchoolBoard } from './relevance.util
  * Score an Education entry.
  * Degrees are top priority; secondary school boards are low priority.
  */
-export function scoreEducation(edu: EducationItem, jd: JDAnalysis): ScoredEducation {
+export function scoreEducation(edu: EducationItem, _jd: JDAnalysis): ScoredEducation {
   const id = edu.id || `${edu.institution}-${edu.degree}`;
   const title = `${edu.degree} in ${edu.field || 'General'} (${edu.institution})`;
   const recencyDate = parseRecencyDate(edu.endDate || edu.startDate);

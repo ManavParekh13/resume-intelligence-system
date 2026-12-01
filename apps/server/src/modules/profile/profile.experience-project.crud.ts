@@ -67,7 +67,7 @@ export class ExperienceProjectCrudService {
     const deleted = await this.prisma.experience.delete({ where: { id } });
     try {
       await invalidateBulletsForEvidence(id, deleted.company);
-    } catch (e) {
+    } catch {
       // Non-blocking
     }
     return deleted;
@@ -140,7 +140,7 @@ export class ExperienceProjectCrudService {
     const deleted = await this.prisma.project.delete({ where: { id } });
     try {
       await invalidateBulletsForEvidence(id, deleted.projectName);
-    } catch (e) {
+    } catch {
       // Non-blocking
     }
     return deleted;

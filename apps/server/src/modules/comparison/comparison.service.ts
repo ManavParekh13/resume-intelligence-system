@@ -12,8 +12,6 @@ import {
   ProviderRunItem,
   ProviderComparisonResult,
   ConsensusResultData,
-  SkillAgreementItem,
-  ResponsibilityAgreementItem,
 } from '../../types';
 import { calculateAgreementAndFindings, synthesizeConsensusData } from './consensus-calculator';
 

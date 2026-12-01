@@ -1,9 +1,6 @@
 import {
   MasterProfileData,
   JDAnalysis,
-  ContentSelectionReport,
-  ContentSelectionItem,
-  OmissionCategory,
 } from '../../types';
 import {
   SelectionResult,
@@ -12,10 +9,6 @@ import {
   SelectionThresholds,
   ScoredExperience,
   ScoredProject,
-  ScoredEducation,
-  ScoredLeadership,
-  ScoredCertification,
-  ScoredSkill,
   SelectorOptions,
 } from './selection.types';
 import { RelevanceScorer } from './relevance.scorer';
@@ -105,8 +98,6 @@ export class ContentSelector {
     const selectedExperienceItems: ScoredExperience[] = [];
     const omittedExperienceDecisions: SelectionDecision[] = [];
 
-    // If most recent is not already first, ensure it is guaranteed a slot
-    const mostRecentScored = scoredExperiences.find(e => e.isCurrentOrRecent);
     const maxExpItems = Math.min(budget.experience.targetItems, 3);
 
     for (let i = 0; i < scoredExperiences.length; i++) {

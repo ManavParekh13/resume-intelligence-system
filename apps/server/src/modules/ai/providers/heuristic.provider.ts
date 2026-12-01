@@ -173,8 +173,10 @@ export class HeuristicProvider implements IAIProvider {
         const bulletWithMetrics = sourceBullets.find(b => verificationEngine.extractMetrics(b).length > 0 && b !== bulletWithTech);
 
         if (bulletWithTech && bulletWithMetrics) {
-          const techList = verificationEngine.extractTechnologies(bulletWithTech);
-          const metricsList = verificationEngine.extractMetrics(bulletWithMetrics);
+          // Facts present in the two source bullets: the synthesized bullet may only reuse these
+          const sources = [bulletWithTech, bulletWithMetrics];
+          const sourceTech = new Set(sources.flatMap(b => verificationEngine.extractTechnologies(b)).map(t => t.toLowerCase()));
+          const sourceMetrics = new Set(sources.flatMap(b => verificationEngine.extractMetrics(b)).map(m => m.raw));
 
           // If original has specific outcome, preserve it
           const cleanB1 = bulletWithTech.replace(/^[a-z\s]+(with|using|in)\s+/i, '').trim();
@@ -188,11 +190,14 @@ export class HeuristicProvider implements IAIProvider {
           // Clean double periods or formatting
           synthesizedText = synthesizedText.replace(/\.\.+/g, '.').replace(/\s{2,}/g, ' ');
 
-          // Verify that synthesizedText doesn't hallucinate
+          // Verify that synthesizedText doesn't hallucinate: every technology and metric it contains
+          // must come from the source bullets, otherwise synthesis is skipped (never marked verified)
           const extractedTech = verificationEngine.extractTechnologies(synthesizedText);
           const extractedM = verificationEngine.extractMetrics(synthesizedText).map(m => m.raw);
+          const introducesNewFacts =
+            extractedTech.some(t => !sourceTech.has(t.toLowerCase())) || extractedM.some(m => !sourceMetrics.has(m));
 
-          synthesizedBullet = {
+          if (!introducesNewFacts) synthesizedBullet = {
             id: uuidv4(),
             entryId: entry.entryId,
             parentTitle: entry.parentTitle,
