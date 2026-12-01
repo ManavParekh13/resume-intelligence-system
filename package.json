@@ -1,7 +1,7 @@
 {
   "name": "resume-intelligence-system",
   "version": "1.0.0",
-  "description": "Production-quality Resume Intelligence System with Jake's Resume LaTeX generation and AI tailoring",
+  "description": "Tailors a one-page Jake's Resume LaTeX resume to a job description using only verified facts",
   "private": true,
   "workspaces": [
     "apps/*"
@@ -14,14 +14,16 @@
     "db:migrate": "npm run db:migrate --workspace=apps/server",
     "db:seed": "npm run db:seed --workspace=apps/server",
     "test": "npm run test --workspaces",
-    "lint": "eslint . --max-warnings 338",
-    "typecheck": "npm run typecheck --workspaces"
+    "lint": "eslint . --max-warnings 334",
+    "typecheck": "npm run typecheck --workspaces && tsc -p e2e/tsconfig.json",
+    "test:e2e": "node e2e/run-e2e.js"
   },
   "engines": {
     "node": ">=22"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.65.2",
     "concurrently": "^9.1.2",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^5.2.0",

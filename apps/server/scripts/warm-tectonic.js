@@ -27,7 +27,9 @@ process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgresql://unused@127.
 const { latexService } = require(path.join(dist, 'modules', 'latex', 'latex.service.js'));
 const { TEST_FIXTURE_PROFILE: p } = require(path.join(dist, 'fixtures', 'candidate.fixture.js'));
 
-const tectonic = process.env.TECTONIC_PATH || process.env.LATEX_COMPILER_PATH || 'tectonic';
+// Same lookup the server uses (LATEX_COMPILER_PATH / TECTONIC_PATH, the repo's bin/, then PATH)
+const { resolveLatexCompiler } = require(path.join(dist, 'modules', 'pdf', 'pdf.compiler-resolver.js'));
+const tectonic = resolveLatexCompiler().binary;
 const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'warm-tectonic-'));
 
 const skillsByCategory = {};

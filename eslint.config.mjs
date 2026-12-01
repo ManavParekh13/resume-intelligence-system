@@ -19,12 +19,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/server/**/*.ts'],
+    files: ['apps/server/**/*.ts', 'e2e/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
   {
-    // Plain CommonJS Node scripts (e.g. the test runner)
-    files: ['apps/server/scripts/**/*.js'],
+    // Plain CommonJS Node scripts (test runners, Tectonic warm-up, local Postgres, e2e runner)
+    files: ['apps/server/scripts/**/*.js', 'e2e/**/*.js'],
     languageOptions: { sourceType: 'commonjs', globals: globals.node },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },

@@ -16,4 +16,5 @@ apps/server/prisma/*.db-journal
 apps/client/*
 !apps/client/package.json
 docs
+e2e
 *.log

@@ -45,3 +45,6 @@ Thumbs.db
 
 # Local embedded PostgreSQL data (npm run db:local)
 apps/server/.pgdata/
+
+# Browser e2e scratch output (logs, sample PDF, Playwright traces/report)
+e2e/.tmp/
