@@ -1,5 +1,9 @@
 # Resume Intelligence System
 
+[![CI](https://github.com/ManavParekh13/resume-intelligence-system/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ManavParekh13/resume-intelligence-system/actions/workflows/ci.yml)
+
+**177 automated tests** (172 server tests against a real PostgreSQL 17 database + 5 client tests), plus lint, typecheck and a production Docker image smoke test, run on every push.
+
 Production-grade full-stack platform for automated, zero-hallucination resume tailoring: from Job Description analysis and candidate relevance scoring, to fact-preserving bullet optimization, non-bypassable backend verification gates, deterministic Jake's Resume LaTeX compilation, and immutable version tracking.
 
 > **Personal project.** I built RIS to tailor my own resume, and I run it locally. There is no public deployment and none is planned, on purpose: it is a single-user tool holding personal data. The code is built to production standards anyway: PostgreSQL with migrations, a hardened API, a production Docker image and CI that builds and smoke-tests it.
@@ -17,7 +21,7 @@ What is real today, and what is not. Updated every sprint.
 | Heuristic (offline) AI provider | ✅ real | Deterministic rules engine, no key needed; the default (`DEFAULT_AI_PROVIDER=HEURISTIC`) and what all CI tests run on |
 | Google Gemini provider | 🟡 partial | Real API integration, used only when `GEMINI_API_KEY` is set. CI never calls it (tests are offline); provider status/default logic is tested |
 | OpenAI / Anthropic providers | ❌ not active | Code exists but both are disabled in the UI and API status |
-| Resume import (PDF/DOCX → Master Profile draft) | ✅ real | Heuristic extraction, user confirms before anything is saved; uploaded files are deleted after processing (tested) |
+| Resume import (PDF/DOCX → Master Profile draft) | 🟡 partial | Works end to end and nothing is saved until you confirm; uploaded files are deleted after processing (tested). The offline Heuristic parser is approximate: on a sample Jake's-template resume with 3 projects it extracted 1, so review the draft and add anything missing |
 | Backend claim verification gate | ✅ real | Covered by the verification and security suites |
 | Database | ✅ real | PostgreSQL 17 via Prisma Migrate, everywhere: embedded Postgres locally, a Postgres service in CI. Hosted Postgres (e.g. Neon) is supported via pooled `DATABASE_URL` + direct `DIRECT_URL` |
 | Users / accounts | ❌ not built | **Single-user by design**: a personal tool with one Master Profile and no login. See [Privacy & data](#-privacy--data) |
@@ -40,7 +44,74 @@ npm run db:local        # terminal 1: local PostgreSQL 17 (no Docker needed), ap
 npm run dev             # terminal 2: API + web client
 ```
 
-Visit the web client at `http://localhost:5173` (Express API at `http://localhost:5000`). Works fully offline with the default `HEURISTIC` provider; no API key needed.
+Visit the web client at `http://localhost:5173` (Express API at `http://localhost:5000`). Works fully offline with the default `HEURISTIC` provider; no API key needed. The default `.env` already matches the database `npm run db:local` starts. PDF generation needs [Tectonic](#-prerequisites).
+
+---
+
+## 🧪 Try it locally
+
+A fresh database has no Master Profile yet, so the first run goes:
+
+1. **Master Profile → Import Resume**: upload your resume as PDF or DOCX. Nothing is saved yet.
+2. **Review the draft and confirm**: every extracted field is shown for review. Check it, since the offline parser can miss items (see Status), and add or edit anything on the Master Profile page. Only confirmed facts become "verified" evidence the generator may use.
+3. **Resume Builder → Load Sample JD**: fills in a sample *Data Engineer* job description (below), or paste a real one.
+4. **Generate**: produces a one-page, JD-tailored Jake's Resume PDF with an ATS score, coverage report and the reason behind every selection decision.
+5. **Download** the PDF or its LaTeX source.
+
+This exact flow (import, confirm all, sample JD, generate, download) was run over the HTTP API against a local server: the resume came back as **one page in about 2 seconds** on the offline provider.
+
+<details>
+<summary>The sample job description</summary>
+
+```text
+Role: Data Engineer
+We are looking for an experienced Data Engineer to join our core analytics and infrastructure team.
+Responsibilities:
+- Design, build, and optimize high-throughput data processing pipelines using Python, SQL, and PostgreSQL.
+- Engineer scalable REST APIs and data services backed by relational and NoSQL databases.
+- Implement asynchronous batch data processing, caching mechanisms, and system performance tuning.
+- Collaborate with software engineers to maintain 99.9% uptime for distributed data workflows.
+Requirements:
+- Strong proficiency with Python, SQL, PostgreSQL, REST APIs, and data processing.
+- Experience with Docker, Redis, MongoDB, or ETL pipelines.
+- Hands-on knowledge of cloud data engineering (Snowflake or Azure is a plus, but not required).
+```
+</details>
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+  UI["React + Vite client<br/>(apps/client)"]
+
+  subgraph API["Express API (apps/server)"]
+    MW["Middleware<br/>strict CORS · 1 MB body limit · per-IP rate limits"]
+    ROUTES["Routes<br/>profile · import · jobs · versions · bullets"]
+    PIPE["Pipeline orchestrator<br/>14 stages"]
+    VERIFY{{"Verification gate<br/>(stage 07, non-bypassable)"}}
+    AI["AI providers<br/>Heuristic (default, offline) · Gemini (optional)"]
+    HEALTH["/api/health<br/>SELECT 1"]
+  end
+
+  LATEX["LaTeX renderer<br/>Jake's Resume template"]
+  TEC["Tectonic<br/>PDF compile + page count"]
+  DB[("PostgreSQL 17<br/>Prisma Migrate")]
+  FILES[("PDF / .tex cache<br/>rebuilt from DB if wiped")]
+
+  UI -->|HTTP /api| MW --> ROUTES
+  ROUTES --> PIPE
+  PIPE --> AI
+  PIPE --> VERIFY
+  VERIFY -->|verified claims only| LATEX --> TEC --> FILES
+  PIPE -->|one-page loop| TEC
+  ROUTES <--> DB
+  PIPE -->|frozen snapshot| DB
+  HEALTH --> DB
+```
+
+Every fact on a generated resume must trace back to the Master Profile: AI providers may rank, select and rephrase, but the verification gate rejects anything unverified before LaTeX is rendered, and the LaTeX itself is produced by a deterministic template, never by the AI.
 
 ---
 
