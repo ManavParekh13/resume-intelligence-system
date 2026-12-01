@@ -4,6 +4,26 @@ Production-grade full-stack platform for automated, zero-hallucination resume ta
 
 ---
 
+## 📊 Status
+
+What is real today, and what is not. Updated every sprint.
+
+| Feature | Status | Notes |
+|---|---|---|
+| JD-tailored one-page resume (Jake's Resume LaTeX → PDF via Tectonic) | ✅ real | Compiled and page-counted in CI. Oversized drafts are pruned to 1 page (tested); the `ONE_PAGE_CONSTRAINT_FAILED` 422 path exists but is not yet covered by a test |
+| Heuristic (offline) AI provider | ✅ real | Deterministic rules engine, no key needed; all CI tests run on it |
+| Google Gemini provider | 🟡 partial | Real API integration, used only when `GEMINI_API_KEY` is set. CI never calls it (tests are offline); provider status logic is tested |
+| OpenAI / Anthropic providers | ❌ not active | Code exists but both are disabled in the UI and API status |
+| Resume import (PDF/DOCX → Master Profile draft) | ✅ real | Heuristic extraction, user confirms before anything is saved; tested |
+| Backend claim verification gate | ✅ real | Covered by the verification and security suites |
+| Database | 🟡 partial | SQLite via Prisma, local only. Production database not chosen yet |
+| CI (GitHub Actions) | ✅ real | Lint, typecheck, build, 156 server + 4 client tests on a fresh DB |
+| Lint | 🟡 partial | 0 ESLint errors; 339 `no-explicit-any` warnings remain, capped so the count can only go down |
+| `/api/health` | 🟡 partial | Returns service, version and compiler info; does not check the database yet |
+| Live deployment | ❌ not built | Planned |
+
+---
+
 ## ⚡ Quick Start (< 10 Lines)
 
 ```bash
@@ -20,7 +40,7 @@ Visit the web client at `http://localhost:5173` (Express API at `http://localhos
 
 ## 🧰 Prerequisites
 
-- **Node.js 20+** and npm
+- **Node.js 22** (pinned in `.nvmrc`, used by CI) and npm
 - **[Tectonic](https://tectonic-typesetting.github.io/)** LaTeX engine for PDF compilation. Install it and put it on your `PATH`, or point `LATEX_COMPILER_PATH` in `apps/server/.env` at the binary. (The repo does not ship the 50 MB Windows binary.)
 - An AI provider key is optional: set `DEFAULT_AI_PROVIDER=HEURISTIC` to run fully offline.
 
@@ -40,14 +60,16 @@ npm run dev --workspace=server   # Express API (port 5000)
 npm run dev --workspace=client   # Vite React UI (port 5173)
 ```
 
-### Automated Test Suite
+### Tests, Lint & Typecheck
 ```bash
-# Core system suite
-npm test
+npm test            # server: all 11 suites (156 tests) on a fresh SQLite DB, then client Vitest (4 tests)
+npm run lint        # ESLint: errors fail; `any` warnings are capped (--max-warnings) so they can only go down
+npm run typecheck   # tsc --noEmit for server and client
 
-# Every test file in apps/server/src/tests (needs Tectonic on PATH for the PDF tests)
-npm run test:all --workspace=server
+# One server suite on its own (also on a fresh DB)
+npm run test:suite --workspace=apps/server -- src/tests/selection.test.ts
 ```
+Server tests need Tectonic (on `PATH` or via `LATEX_COMPILER_PATH`). Each run creates a new `apps/server/prisma/test.db`, forces the offline `HEURISTIC` provider and blanks all AI keys, so tests never call a paid API and never touch your `dev.db`.
 
 ### Production Build
 ```bash

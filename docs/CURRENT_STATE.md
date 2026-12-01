@@ -11,29 +11,30 @@ Following the execution of all phases (Phases 0 through 4, followed by Phase A s
 - **Audit Consistency**: All selection decisions (selected and omitted) use deterministic reason templates from `reason-templates.ts`. Wording tiers match numerical scores strictly (scores $\ge 70$ for "strong", omitted items never state "strong" unless explicitly for page budget).
 - **Data Engineering Relevance Tuning**: Data engineering concepts (ingestion, ETL/ELT, orchestration, data quality, data modelling, warehouses) receive dedicated weighting in `data-engineering-weights.config.ts`. Candidate experience bullets and descriptions are scanned for technical skill evidence. Hands-on pipeline engineering outranks pure business analytics intern roles for Data Engineering positions.
 - **Strict 1-Page Line Budget Trimming**: `content-selector.report.ts` enforces an iterative trimming loop if content exceeds the 50-line ceiling, pruning excess certifications, excess leadership, and excess projects while preserving current technical roles and university degrees.
-- **Automated Test Suite**: **100% Green** across all 11 test suites.
+- **Automated Test Suite**: **100% Green**: 156 server tests across 11 suites (fresh SQLite DB per run) + 4 client Vitest tests. ESLint (0 errors) and `tsc --noEmit` run in CI.
 
 ---
 
 ## 2. Verification & Test Suite Status
 
-Command: `npm test` (`ts-node src/tests/system.test.ts`)
+Command: `npm test` (server: `apps/server/scripts/run-tests.js` → fresh `prisma/test.db`, offline HEURISTIC provider, runs `src/tests/system.test.ts`; client: `vitest run`)
 
 | Test Suite | Result | Key Capabilities Verified |
 | :--- | :--- | :--- |
 | **V1 Baseline Suite** | **29 PASSED** | Verification engine, bypass prevention, ATS relevance, LaTeX escaping, PDF compilation, heuristic provider |
 | **V2 Expansion Suite** | **20 PASSED** | Candidate evidence, portfolio selection, bullet synthesis, ATS coverage |
 | **Resume Import & Security** | **23 PASSED** | Dual-layer extraction, prompt injection defense, anti-hallucination gate, conflict detector |
-| **V2.1 Product Hardening** | **PASSED** | Top-3 project preservation, user project locking, Cases A/B/C one-page budget |
-| **V2.2 Quality & Golden Benchmark**| **PASSED** | Repeated skill rejection, placeholder detection, 84/100 ATS golden benchmark comparison |
+| **V2.1 Product Hardening** | **16 PASSED** | Top-3 project preservation, user project locking, Cases A/B/C one-page budget (Case C: real 3-page profile pruned to 1 page), Gemini keyed/keyless status |
+| **V2.2 Quality & Golden Benchmark**| **13 PASSED** | Repeated skill rejection, placeholder detection, 84/100 ATS golden benchmark comparison |
 | **Phase 1 Content Selection** | **15 PASSED** | Pure relevance scoring, space budgeting, 3 differential JDs, single-page Tectonic compilation, reason string consistency |
-| **Phase 2 Verification Hardening** | **PASSED** | Boundary-safe token regexes, composite metric unit checking, ownership verb ladder, capability validation, regex claim removal |
-| **Phase 3 AI Quality & Prompts** | **PASSED** | Prompt version tracking, executive formula enforcement, banned clichés, provenance fields, ownership-aligned heuristic synthesis |
+| **Phase 2 Verification Hardening** | **16 PASSED** | Boundary-safe token regexes, composite metric unit checking, ownership verb ladder, capability validation, regex claim removal |
+| **Phase 3 AI Quality & Prompts** | **10 PASSED** | Prompt version tracking, executive formula enforcement, banned clichés, provenance fields, ownership-aligned heuristic synthesis |
 | **Phase 4 Pipeline Orchestrator** | **5 PASSED** | End-to-end 14-stage pipeline execution, granular telemetry, non-bypassable verification gate HTTP 422 rejection, one-click tailoring pipeline |
 | **Experimental Comparison Gating**| **3 PASSED** | `/api/health` package metadata, `POST /api/providers/compare` returns 404, `POST /api/providers/consensus` returns 404 |
 | **Phase C Data Engineer Regression**| **6 PASSED** | Backend pipeline role ranks #1, non-technical roles dropped, school boards omitted, pipeline project selected ($\ge 75$), strict 50-line budget |
+| **Client: provider selection (Vitest)** | **4 PASSED** | Generate page / sidebar pick Gemini only when enabled + keyed, else Heuristic |
 
-**Total Test Result:** **100% PASSED, 0 FAILED**.
+**Total Test Result:** **160 PASSED (156 server + 4 client), 0 FAILED**.
 
 ---
 
