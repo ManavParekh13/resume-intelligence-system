@@ -1,5 +1,6 @@
 import assert from 'assert';
-import { verificationEngine } from '../modules/verification/verification.engine';
+import { verificationEngine, AppError } from '../modules/verification/verification.engine';
+import { stage10OnePageOptimization } from '../modules/pipeline/stages';
 import { resumeStrategyService } from '../modules/resume-strategy/resume-strategy.service';
 import { scoringService } from '../modules/scoring/scoring.service';
 import { latexService } from '../modules/latex/latex.service';
@@ -503,6 +504,42 @@ export async function runV21Tests() {
     assert.ok(result!.optimizationDecisions.length > 0, 'Reducing a multi-page draft must record optimization decisions');
   });
 
+  await runTest('Case D: Unprunable multi-page content is rejected with ONE_PAGE_CONSTRAINT_FAILED (422)', async () => {
+    // Stage 10 never drops education or skills, so 40 education entries cannot be fitted on one page
+    const edu = profile.educations[0];
+    const content = {
+      personal: { fullName: profile.fullName, email: profile.email, phone: profile.phone, location: profile.location },
+      education: Array.from({ length: 40 }, (_, i) => ({ ...edu, id: `edu-${i}`, institution: `${edu.institution} Campus ${i + 1}` })),
+      skillsByCategory: { Languages: profile.skills.map((s) => s.name) },
+      projects: [],
+      experience: [],
+    };
+    const latex = await latexService.renderJakesResume(content);
+    const initial = await pdfService.compileLatex(latex, 'Test Candidate', 'CaseD Company', 'Engineer');
+    assert.strictEqual(initial.success, true);
+    assert.ok(initial.pageCount > 1, `Precondition: draft must exceed one page (got ${initial.pageCount})`);
+
+    let caught: unknown = null;
+    try {
+      await stage10OnePageOptimization({
+        resumeContent: content,
+        compileResult: initial,
+        latexCode: latex,
+        profile,
+        companyName: 'CaseD Company',
+        jobTitle: 'Engineer',
+        optimizationDecisions: [],
+        selectedProjects: [],
+      });
+    } catch (err) {
+      caught = err;
+    }
+    assert.ok(caught, 'Stage 10 must reject content it cannot fit on one page');
+    assert.ok(caught instanceof AppError, `Expected AppError, got: ${String(caught)}`);
+    assert.strictEqual(caught.code, 'ONE_PAGE_CONSTRAINT_FAILED');
+    assert.strictEqual(caught.statusCode, 422);
+  });
+
   // ========================================================
   // 5. LATEX TOKEN BUG FIX & FINAL PDF VALIDATION
   // ========================================================
@@ -612,10 +649,18 @@ export async function runV21Tests() {
   // ========================================================
   console.log('--- 7. PROVIDER METADATA HONESTY TESTS ---');
 
-  await runTest('Gemini status is disabled without a key and enabled with one (no network)', () => {
-    const saved = { single: process.env.GEMINI_API_KEY, multi: process.env.GEMINI_API_KEYS };
+  await runTest('Gemini status and default provider follow the key and DEFAULT_AI_PROVIDER (no network)', () => {
+    const saved = {
+      single: process.env.GEMINI_API_KEY,
+      multi: process.env.GEMINI_API_KEYS,
+      preferred: process.env.DEFAULT_AI_PROVIDER,
+    };
+    const restore = (name: string, value: string | undefined) => {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    };
     try {
-      // No key configured -> Gemini must report disabled and Heuristic must be the default
+      // 1. No key, Gemini preferred -> Gemini disabled, Heuristic is the default
+      process.env.DEFAULT_AI_PROVIDER = 'GEMINI';
       process.env.GEMINI_API_KEY = '';
       process.env.GEMINI_API_KEYS = '';
       const keyless = aiService.getProviderStatuses();
@@ -623,15 +668,26 @@ export async function runV21Tests() {
       assert.strictEqual(keyless.GEMINI.enabled, false, 'Gemini must not claim to be enabled without a key');
       assert.strictEqual(keyless.activeDefault, 'HEURISTIC', 'Heuristic must be the default when Gemini has no key');
 
-      // Key configured (fake value, never sent anywhere) -> Gemini enabled and default
+      // 2. Key configured (fake value, never sent anywhere) + Gemini preferred -> Gemini enabled and default
       process.env.GEMINI_API_KEY = 'test-fake-gemini-key-000000';
       const keyed = aiService.getProviderStatuses();
       assert.strictEqual(keyed.GEMINI.hasKey, true);
       assert.strictEqual(keyed.GEMINI.enabled, true, 'Gemini must be enabled when a key is configured');
-      assert.strictEqual(keyed.activeDefault, 'GEMINI', 'Gemini must be the default when a key is configured');
+      assert.strictEqual(keyed.activeDefault, 'GEMINI', 'Gemini must be the default when preferred and keyed');
+
+      // 3. Key configured but DEFAULT_AI_PROVIDER=HEURISTIC -> Gemini available, Heuristic stays the default
+      process.env.DEFAULT_AI_PROVIDER = 'HEURISTIC';
+      const heuristicPreferred = aiService.getProviderStatuses();
+      assert.strictEqual(heuristicPreferred.GEMINI.enabled, true, 'Gemini stays selectable when keyed');
+      assert.strictEqual(heuristicPreferred.activeDefault, 'HEURISTIC', 'DEFAULT_AI_PROVIDER=HEURISTIC must be honoured');
+
+      // 4. DEFAULT_AI_PROVIDER unset -> Heuristic default (demo works with no configuration)
+      delete process.env.DEFAULT_AI_PROVIDER;
+      assert.strictEqual(aiService.getProviderStatuses().activeDefault, 'HEURISTIC');
     } finally {
-      if (saved.single === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = saved.single;
-      if (saved.multi === undefined) delete process.env.GEMINI_API_KEYS; else process.env.GEMINI_API_KEYS = saved.multi;
+      restore('GEMINI_API_KEY', saved.single);
+      restore('GEMINI_API_KEYS', saved.multi);
+      restore('DEFAULT_AI_PROVIDER', saved.preferred);
     }
   });
 

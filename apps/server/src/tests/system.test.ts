@@ -1094,8 +1094,12 @@ Responsibilities: Design scalable microservices and optimize query performance.`
   const { runDataEngineerRegressionTests } = await import('./data-engineer-regression.test');
   await runDataEngineerRegressionTests();
 
+  // Run Sprint 2 Production Hardening Suite (config, CORS, limits, health, uploads, file restore)
+  const { runProductionHardeningTests } = await import('./production-hardening.test');
+  await runProductionHardeningTests();
+
   console.log('\n======================================================');
-  console.log('  ALL 11 TEST SUITES PASSED (V1 + 10 imported suites)');
+  console.log('  ALL 12 TEST SUITES PASSED (V1 + 11 imported suites)');
   console.log('======================================================\n');
 }
 
