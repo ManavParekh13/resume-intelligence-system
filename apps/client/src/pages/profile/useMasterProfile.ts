@@ -26,7 +26,9 @@ export function useMasterProfile() {
   }, []);
 
   async function loadProfile() {
-    setLoading(true);
+    // `loading` starts true and is only cleared here, so the full-page spinner shows for the first load
+    // only. Later refreshes (e.g. after a resume import) keep the page mounted; otherwise the import
+    // modal unmounts and its "Import Complete" step is lost.
     try {
       const data = await api.getProfile();
       setProfile(data);
