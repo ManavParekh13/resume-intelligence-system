@@ -12,9 +12,19 @@
     "db:generate": "npm run db:generate --workspace=apps/server",
     "db:push": "npm run db:push --workspace=apps/server",
     "db:seed": "npm run db:seed --workspace=apps/server",
-    "test": "npm run test --workspace=apps/server"
+    "test": "npm run test --workspaces",
+    "lint": "eslint . --max-warnings 339",
+    "typecheck": "npm run typecheck --workspaces"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "@eslint/js": "^9.39.5",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^17.15.0",
+    "typescript-eslint": "^8.74.0"
   }
 }
