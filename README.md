@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/ManavParekh13/resume-intelligence-system/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ManavParekh13/resume-intelligence-system/actions/workflows/ci.yml)
 
-**177 automated tests** (172 server tests against a real PostgreSQL 17 database + 5 client tests), plus lint, typecheck and a production Docker image smoke test, run on every push.
+**181 automated tests**: 175 server tests against a real PostgreSQL 17 database, 5 client unit tests and a browser end-to-end test (Playwright + Chromium) of the main flow, plus lint, typecheck and a Docker image smoke test, run on every push.
 
-Production-grade full-stack platform for automated, zero-hallucination resume tailoring: from Job Description analysis and candidate relevance scoring, to fact-preserving bullet optimization, non-bypassable backend verification gates, deterministic Jake's Resume LaTeX compilation, and immutable version tracking.
+A full-stack TypeScript app that tailors a one-page resume to a job description without inventing facts: it analyses the JD, scores and selects your most relevant experience and projects, rewrites bullets without changing what they claim, checks every claim against your verified Master Profile on the server, and compiles the result with a deterministic Jake's Resume LaTeX template. Every generated version is kept as an immutable snapshot.
 
-> **Personal project.** I built RIS to tailor my own resume, and I run it locally. There is no public deployment and none is planned, on purpose: it is a single-user tool holding personal data. The code is built to production standards anyway: PostgreSQL with migrations, a hardened API, a production Docker image and CI that builds and smoke-tests it.
+> **Personal project.** I built RIS to tailor my own resume, and I run it locally. There is no public deployment and none is planned, on purpose: it is a single-user tool holding personal data. It still uses PostgreSQL with migrations, input limits and rate limiting on the API, a Docker image and CI that builds and smoke-tests it.
 
 ---
 
@@ -21,15 +21,15 @@ What is real today, and what is not. Updated every sprint.
 | Heuristic (offline) AI provider | ✅ real | Deterministic rules engine, no key needed; the default (`DEFAULT_AI_PROVIDER=HEURISTIC`) and what all CI tests run on |
 | Google Gemini provider | 🟡 partial | Real API integration, used only when `GEMINI_API_KEY` is set. CI never calls it (tests are offline); provider status/default logic is tested |
 | OpenAI / Anthropic providers | ❌ not active | Code exists but both are disabled in the UI and API status |
-| Resume import (PDF/DOCX → Master Profile draft) | 🟡 partial | Works end to end and nothing is saved until you confirm; uploaded files are deleted after processing (tested). The offline Heuristic parser is approximate: on a sample Jake's-template resume with 3 projects it extracted 1, so review the draft and add anything missing |
+| Resume import (PDF/DOCX → Master Profile draft) | ✅ real | Extracts every job and project (tested on a real Jake's-template PDF and on plain text), never invents missing details (they are left empty and flagged for review), saves nothing until you confirm, and deletes the uploaded file after processing. It is a rule-based parser, so unusual layouts may still need fixes in the review step |
 | Backend claim verification gate | ✅ real | Covered by the verification and security suites |
 | Database | ✅ real | PostgreSQL 17 via Prisma Migrate, everywhere: embedded Postgres locally, a Postgres service in CI. Hosted Postgres (e.g. Neon) is supported via pooled `DATABASE_URL` + direct `DIRECT_URL` |
 | Users / accounts | ❌ not built | **Single-user by design**: a personal tool with one Master Profile and no login. See [Privacy & data](#-privacy--data) |
 | Abuse protection | ✅ real | Strict CORS to the frontend origin, 1 MB JSON limit, 10 MB upload limit, per-IP rate limits on generation endpoints; tested |
 | `/api/health` | ✅ real | Runs `SELECT 1`; returns `{status, db, version, …}`, HTTP 503 when the database is down |
 | Docker image | 🟡 partial | Built and smoke-tested in CI (migrations, health, Tectonic cache works with no network); never deployed (by choice) |
-| CI (GitHub Actions) | ✅ real | Lint, typecheck, build, 172 server + 5 client tests on a fresh PostgreSQL database, Docker image smoke test |
-| Lint | 🟡 partial | 0 ESLint errors; 338 `no-explicit-any` warnings remain, capped so the count can only go down |
+| CI (GitHub Actions) | ✅ real | Lint, typecheck, build, 175 server + 5 client tests on a fresh PostgreSQL database, a browser end-to-end test, and a Docker image smoke test |
+| Lint | 🟡 partial | 0 ESLint errors; 334 `no-explicit-any` warnings remain, capped so the count can only go down |
 | Live deployment | ❌ not built | Not planned: a personal tool run locally (see note above) |
 
 ---
@@ -53,12 +53,12 @@ Visit the web client at `http://localhost:5173` (Express API at `http://localhos
 A fresh database has no Master Profile yet, so the first run goes:
 
 1. **Master Profile → Import Resume**: upload your resume as PDF or DOCX. Nothing is saved yet.
-2. **Review the draft and confirm**: every extracted field is shown for review. Check it, since the offline parser can miss items (see Status), and add or edit anything on the Master Profile page. Only confirmed facts become "verified" evidence the generator may use.
+2. **Review the draft and confirm**: every extracted field is shown for review. Details the parser could not find are left empty and flagged for review rather than guessed; fill them in here or later on the Master Profile page. Only confirmed facts become "verified" evidence the generator may use.
 3. **Resume Builder → Load Sample JD**: fills in a sample *Data Engineer* job description (below), or paste a real one.
 4. **Generate**: produces a one-page, JD-tailored Jake's Resume PDF with an ATS score, coverage report and the reason behind every selection decision.
 5. **Download** the PDF or its LaTeX source.
 
-This exact flow (import, confirm all, sample JD, generate, download) was run over the HTTP API against a local server: the resume came back as **one page in about 2 seconds** on the offline provider.
+This exact flow is an automated browser test (`npm run test:e2e`, Playwright + Chromium, also run in CI). It uploads a sample resume, confirms it, checks that both jobs and all three projects were imported, loads the sample JD, generates, and checks the downloaded PDF is exactly one page. On the offline provider the whole flow takes a few seconds.
 
 <details>
 <summary>The sample job description</summary>
@@ -139,7 +139,9 @@ npm run dev --workspace=client   # Vite React UI (port 5173)
 
 ### Tests, Lint & Typecheck
 ```bash
-npm test            # server: all 12 suites (172 tests) on a fresh PostgreSQL DB, then client Vitest (5 tests)
+npm test            # server: all 12 suites (175 tests) on a fresh PostgreSQL DB, then client Vitest (5 tests)
+npm run test:e2e    # after `npm run build`: real browser test of import -> generate -> download
+                    # (one-time: `npx playwright install chromium`)
 npm run lint        # ESLint: errors fail; `any` warnings are capped (--max-warnings) so they can only go down
 npm run typecheck   # tsc --noEmit for server and client
 

@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & System Health
 
-The **Resume Intelligence System** (RIS) is a production-grade full-stack TypeScript monorepo (`apps/server`: Express + Prisma + PostgreSQL; `apps/client`: React + Vite) designed to generate JD-tailored, truthful, one-page resumes using Jake's Resume LaTeX template.
+The **Resume Intelligence System** (RIS) is a full-stack TypeScript monorepo (`apps/server`: Express + Prisma + PostgreSQL; `apps/client`: React + Vite) designed to generate JD-tailored, truthful, one-page resumes using Jake's Resume LaTeX template.
 
 Following the execution of all phases (Phases 0 through 4, followed by Phase A structural cleanup, Phase B audit reason fixes, Phase C selection scoring tuning, and Phase D documentation rewrite):
 - **Server Health**: Every server source file is strictly $\le 400$ lines. Circular imports: **0** (`madge` verified).
@@ -11,7 +11,7 @@ Following the execution of all phases (Phases 0 through 4, followed by Phase A s
 - **Audit Consistency**: All selection decisions (selected and omitted) use deterministic reason templates from `reason-templates.ts`. Wording tiers match numerical scores strictly (scores $\ge 70$ for "strong", omitted items never state "strong" unless explicitly for page budget).
 - **Data Engineering Relevance Tuning**: Data engineering concepts (ingestion, ETL/ELT, orchestration, data quality, data modelling, warehouses) receive dedicated weighting in `data-engineering-weights.config.ts`. Candidate experience bullets and descriptions are scanned for technical skill evidence. Hands-on pipeline engineering outranks pure business analytics intern roles for Data Engineering positions.
 - **Strict 1-Page Line Budget Trimming**: `content-selector.report.ts` enforces an iterative trimming loop if content exceeds the 50-line ceiling, pruning excess certifications, excess leadership, and excess projects while preserving current technical roles and university degrees.
-- **Automated Test Suite**: **100% Green**: 172 server tests across 12 suites (fresh PostgreSQL database per run, real migrations) + 5 client Vitest tests. ESLint (0 errors) and `tsc --noEmit` run in CI.
+- **Automated Test Suite**: **100% Green**: 175 server tests across 12 suites (fresh PostgreSQL database per run, real migrations) + 5 client Vitest tests + 1 browser end-to-end test (Playwright). ESLint (0 errors) and `tsc --noEmit` run in CI.
 
 ---
 
@@ -23,7 +23,7 @@ Command: `npm test` (server: `apps/server/scripts/run-tests.js` → fresh Postgr
 | :--- | :--- | :--- |
 | **V1 Baseline Suite** | **29 PASSED** | Verification engine, bypass prevention, ATS relevance, LaTeX escaping, PDF compilation, heuristic provider |
 | **V2 Expansion Suite** | **20 PASSED** | Candidate evidence, portfolio selection, bullet synthesis, ATS coverage |
-| **Resume Import & Security** | **23 PASSED** | Dual-layer extraction, prompt injection defense, anti-hallucination gate, conflict detector |
+| **Resume Import & Security** | **26 PASSED** | Dual-layer extraction, every job/project from a real Jake's-template PDF and from plain text, missing details flagged instead of invented, prompt injection defense, anti-hallucination gate, conflict detector |
 | **V2.1 Product Hardening** | **17 PASSED** | Top-3 project preservation, user project locking, Cases A/B/C one-page budget (Case C: real 3-page profile pruned to 1 page; Case D: unprunable content rejected with 422), provider default / key status |
 | **V2.2 Quality & Golden Benchmark**| **13 PASSED** | Repeated skill rejection, placeholder detection, 84/100 ATS golden benchmark comparison |
 | **Phase 1 Content Selection** | **15 PASSED** | Pure relevance scoring, space budgeting, 3 differential JDs, single-page Tectonic compilation, reason string consistency |
@@ -34,8 +34,9 @@ Command: `npm test` (server: `apps/server/scripts/run-tests.js` → fresh Postgr
 | **Phase C Data Engineer Regression**| **6 PASSED** | Backend pipeline role ranks #1, non-technical roles dropped, school boards omitted, pipeline project selected ($\ge 75$), strict 50-line budget |
 | **Production Hardening** | **15 PASSED** | Config validation, strict CORS, 1 MB body limit (413), per-IP rate limits (429), health (200 / 503 when DB down), uploads deleted after processing, 400/413 upload errors, PDF + .tex rebuilt from DB after disk wipe, path traversal |
 | **Client: provider selection (Vitest)** | **5 PASSED** | UI preselects the server's default provider only when it is enabled, else Heuristic |
+| **Browser end-to-end (Playwright, `npm run test:e2e`)** | **1 PASSED** | Chromium drives the real UI + API: import a resume PDF, confirm, both jobs and all 3 projects imported, load sample JD, generate, download a one-page PDF |
 
-**Total Test Result:** **177 PASSED (172 server + 5 client), 0 FAILED**.
+**Total Test Result:** **181 PASSED (175 server + 5 client + 1 browser), 0 FAILED**.
 
 ---
 
