@@ -1,8 +1,8 @@
 import { Request, Response } from 'express';
 import { jobsService } from './jobs.service';
 import { aiService } from '../ai/ai.service';
-import { pdfService } from '../pdf/pdf.service';
 import fs from 'fs';
+import path from 'path';
 
 export class JobsController {
   async extractFromFile(req: Request, res: Response) {
@@ -294,34 +294,29 @@ export class JobsController {
 
   async downloadFile(req: Request, res: Response) {
     try {
-      const { type, fileName } = req.params;
+      const { type } = req.params;
+      // Only a plain file name is ever used (no paths, no quotes/control chars in headers)
+      const fileName = path.basename(req.params.fileName).replace(/[^A-Za-z0-9._-]/g, '_');
       const isDownload = req.query.download === 'true';
 
-      if (type === 'pdf') {
-        const fullPath = pdfService.getResumePdfPath(fileName);
-        if (!fullPath) {
-          return res.status(404).send('PDF file not found');
-        }
-        res.setHeader('Content-Type', 'application/pdf');
-        if (isDownload) {
-          res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-        } else {
-          res.setHeader('Content-Disposition', `inline; filename="${fileName}"`);
-        }
-        return res.sendFile(fullPath);
+      if (type !== 'pdf' && type !== 'tex') {
+        return res.status(400).send('Invalid file type requested');
       }
 
-      if (type === 'tex') {
-        const fullPath = pdfService.getResumeTexPath(fileName);
-        if (!fullPath) {
-          return res.status(404).send('.tex file not found');
-        }
+      // Served from disk, or rebuilt from the LaTeX stored in the database if the disk was wiped
+      const fullPath = await jobsService.resolveResumeFile(type, fileName);
+      if (!fullPath) {
+        return res.status(404).send(type === 'pdf' ? 'PDF file not found' : '.tex file not found');
+      }
+
+      if (type === 'pdf') {
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `${isDownload ? 'attachment' : 'inline'}; filename="${fileName}"`);
+      } else {
         res.setHeader('Content-Type', 'text/plain; charset=utf-8');
         res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-        return res.sendFile(fullPath);
       }
-
-      return res.status(400).send('Invalid file type requested');
+      return res.sendFile(fullPath);
     } catch (err: any) {
       res.status(500).send(`Error retrieving file: ${err.message}`);
     }

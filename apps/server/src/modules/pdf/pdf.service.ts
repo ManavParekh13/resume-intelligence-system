@@ -139,10 +139,16 @@ export class PdfService {
       };
     }
 
-    // Persist finalized PDF to permanent storage
-    const finalPdfName = `${baseName}_${runId.slice(0, 8)}.pdf`;
+    // Persist finalized PDF and its .tex source to permanent storage under the same unique name
+    // (the .tex used to stay in the temp dir, so .tex downloads always 404'd, and its name had no
+    // unique suffix, so different resumes could share it)
+    const finalBaseName = `${baseName}_${runId.slice(0, 8)}`;
+    const finalPdfName = `${finalBaseName}.pdf`;
+    const finalTexName = `${finalBaseName}.tex`;
     const finalPdfPath = path.join(this.resumesDir, finalPdfName);
+    const finalTexPath = path.join(this.resumesDir, finalTexName);
     fs.copyFileSync(tempPdfPath, finalPdfPath);
+    fs.copyFileSync(tempTexPath, finalTexPath);
 
     // Verify page count using binary analysis and pdf-parse
     const pdfBuffer = fs.readFileSync(finalPdfPath);
@@ -171,9 +177,9 @@ export class PdfService {
     return {
       success: true,
       pdfPath: finalPdfPath,
-      texPath: tempTexPath,
+      texPath: finalTexPath,
       pdfFileName: finalPdfName,
-      texFileName: `${baseName}.tex`,
+      texFileName: finalTexName,
       pageCount,
       isSinglePage,
       logs,
@@ -197,6 +203,31 @@ export class PdfService {
       return fullPath;
     }
     return null;
+  }
+
+  /**
+   * Re-create a stored resume file (.pdf or .tex) from its LaTeX source.
+   * Hosts like Render have an ephemeral disk, so generated files disappear on restart while the
+   * LaTeX source survives in the database; this rebuilds the file under the same name on demand.
+   */
+  async restoreResumeFile(fileName: string, latexSource: string): Promise<string | null> {
+    const sanitized = path.basename(fileName);
+    const target = path.join(this.resumesDir, sanitized);
+
+    if (sanitized.endsWith('.tex')) {
+      fs.writeFileSync(target, latexSource, { encoding: 'utf-8' });
+      return target;
+    }
+    if (!sanitized.endsWith('.pdf')) return null;
+
+    const result = await this.compileLatex(latexSource, 'restored', 'resume', 'file');
+    if (!result.success || !result.pdfPath) {
+      console.error(`[PdfService] Could not restore ${sanitized}: ${result.error}`);
+      return null;
+    }
+    fs.renameSync(result.pdfPath, target);
+    if (result.texPath) fs.rmSync(result.texPath, { force: true }); // throwaway copy from this compile
+    return target;
   }
 
   /**

@@ -2,11 +2,12 @@ import fs from 'fs';
 import path from 'path';
 import pdfParse from 'pdf-parse';
 import mammoth from 'mammoth';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
 import { aiService } from '../ai/ai.service';
 import { profileService } from '../profile/profile.service';
 import { resumeStrategyService } from '../resume-strategy/resume-strategy.service';
 import { coverageService } from '../coverage/coverage.service';
+import { pdfService } from '../pdf/pdf.service';
 import { resumePipelineOrchestrator, GenerateFinalResumeInput, TailorResumeInput } from '../pipeline';
 import {
   JDAnalysis,
@@ -19,9 +20,28 @@ import {
   ResumeStrategy,
 } from '../../types';
 
-const prisma = new PrismaClient();
-
 export class JobsService {
+  /**
+   * Resolve a generated resume file for download. If it is missing from disk (e.g. Render's
+   * ephemeral filesystem was reset) but a saved resume or version references it, rebuild it from
+   * the LaTeX source stored in the database. Returns null when the file is unknown.
+   */
+  async resolveResumeFile(type: 'pdf' | 'tex', fileName: string): Promise<string | null> {
+    const sanitized = path.basename(fileName);
+    if (!sanitized.endsWith(`.${type}`)) return null;
+
+    const onDisk = type === 'pdf' ? pdfService.getResumePdfPath(sanitized) : pdfService.getResumeTexPath(sanitized);
+    if (onDisk) return onDisk;
+
+    const byName = { OR: [{ pdfFileName: sanitized }, { texFileName: sanitized }] };
+    const generated = await prisma.generatedResume.findFirst({ where: byName, select: { latexContent: true } });
+    const latex =
+      generated?.latexContent ??
+      (await prisma.resumeVersion.findFirst({ where: byName, select: { latexSource: true } }))?.latexSource;
+
+    return latex ? pdfService.restoreResumeFile(sanitized, latex) : null;
+  }
+
   /**
    * Extract text from uploaded file buffer or path
    */
