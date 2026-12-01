@@ -48,3 +48,6 @@ apps/server/.pgdata/
 
 # Browser e2e scratch output (logs, sample PDF, Playwright traces/report)
 e2e/.tmp/
+
+# Personal AI-assistant instructions (kept locally, not part of the project)
+CLAUDE.md
