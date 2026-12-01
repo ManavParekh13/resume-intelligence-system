@@ -23,6 +23,13 @@ export class AIService {
   }
 
   getProviderStatuses() {
+    const geminiReady = geminiKeyManager.hasKeys();
+    const geminiModel = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
+    // DEFAULT_AI_PROVIDER decides the default (unset => HEURISTIC, so a keyless demo just works).
+    // GEMINI is only reported as the default when it is also configured with a key.
+    const preferred = (process.env.DEFAULT_AI_PROVIDER || 'HEURISTIC').toUpperCase().trim();
+    const activeDefault: AIProviderType = preferred === 'GEMINI' && geminiReady ? 'GEMINI' : 'HEURISTIC';
+
     return {
       OPENAI: {
         enabled: false,
@@ -39,12 +46,12 @@ export class AIService {
         availableInV2: false,
       },
       GEMINI: {
-        enabled: geminiKeyManager.hasKeys(),
-        hasKey: geminiKeyManager.hasKeys(),
+        enabled: geminiReady,
+        hasKey: geminiReady,
         name: geminiKeyManager.getKeyCount() > 1
           ? `Google Gemini (${geminiKeyManager.getKeyCount()} Keys Rotational)`
-          : 'Google Gemini (Gemini 1.5 Flash)',
-        model: process.env.GEMINI_MODEL || 'gemini-1.5-flash',
+          : `Google Gemini (${geminiModel})`,
+        model: geminiModel,
         availableInV2: true,
       },
       HEURISTIC: {
@@ -55,7 +62,7 @@ export class AIService {
         availableInV2: true,
       },
       activeProviders: ['GEMINI', 'HEURISTIC'],
-      activeDefault: (geminiKeyManager.hasKeys() ? 'GEMINI' : 'HEURISTIC') as AIProviderType,
+      activeDefault,
     };
   }
 

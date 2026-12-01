@@ -1,51 +1,14 @@
 import { Router } from 'express';
-import multer from 'multer';
-import path from 'path';
-import fs from 'fs';
+import { singleFileUpload } from '../../lib/upload';
 import { resumeImportController } from './resume-import.controller';
 
 const router = Router();
 
-const storageDir = process.env.STORAGE_DIR
-  ? path.resolve(process.env.STORAGE_DIR)
-  : path.resolve(process.cwd(), 'storage');
-const uploadDir = path.join(storageDir, 'temp', 'uploads');
-fs.mkdirSync(uploadDir, { recursive: true });
-
-const ALLOWED_EXTENSIONS = new Set(['.pdf', '.docx']);
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const rawExt = path.extname(file.originalname).toLowerCase();
-    const safeExt = ALLOWED_EXTENSIONS.has(rawExt) ? rawExt : '.pdf';
-    const cleanBase = path
-      .basename(file.originalname, rawExt)
-      .replace(/[^a-zA-Z0-9_-]/g, '_')
-      .slice(0, 50);
-    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    cb(null, `resume-import-${cleanBase}-${uniqueSuffix}${safeExt}`);
-  },
-});
-
-const upload = multer({
-  storage,
-  limits: {
-    fileSize: 10 * 1024 * 1024, // 10MB limit
-  },
-  fileFilter: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    if (!ALLOWED_EXTENSIONS.has(ext)) {
-      return cb(new Error(`Invalid file extension '${ext}'. Only PDF and DOCX files are allowed.`));
-    }
-    cb(null, true);
-  },
-});
+// Resume uploads: PDF/DOCX only, deleted from disk as soon as the response finishes
+const resumeUpload = singleFileUpload({ allowedExtensions: ['.pdf', '.docx'], filePrefix: 'resume-import' });
 
 // Upload and parse resume
-router.post('/', upload.single('file'), (req, res) => resumeImportController.importResume(req, res));
+router.post('/', ...resumeUpload, (req, res) => resumeImportController.importResume(req, res));
 
 // List historical imports
 router.get('/', (req, res) => resumeImportController.listImports(req, res));

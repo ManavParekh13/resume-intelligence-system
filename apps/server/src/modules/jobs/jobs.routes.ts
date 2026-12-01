@@ -1,64 +1,19 @@
 import { Router } from 'express';
-import multer from 'multer';
-import path from 'path';
-import fs from 'fs';
+import { singleFileUpload } from '../../lib/upload';
 import { jobsController } from './jobs.controller';
 
 const router = Router();
 
-// Configure safe temporary file upload directory using central storage path
-const storageDir = process.env.STORAGE_DIR
-  ? path.resolve(process.env.STORAGE_DIR)
-  : path.resolve(process.cwd(), 'storage');
-const uploadDir = path.join(storageDir, 'temp', 'uploads');
-fs.mkdirSync(uploadDir, { recursive: true });
-
-const ALLOWED_MIME_TYPES = new Set([
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'text/plain',
-]);
-
-const ALLOWED_EXTENSIONS = new Set(['.pdf', '.docx', '.txt']);
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const rawExt = path.extname(file.originalname).toLowerCase();
-    const safeExt = ALLOWED_EXTENSIONS.has(rawExt) ? rawExt : '.txt';
-    const cleanBase = path.basename(file.originalname, rawExt)
-      .replace(/[^a-zA-Z0-9_-]/g, '_')
-      .slice(0, 50);
-    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    cb(null, `${cleanBase}-${uniqueSuffix}${safeExt}`);
-  },
-});
-
-const upload = multer({
-  storage,
-  limits: {
-    fileSize: 10 * 1024 * 1024, // 10MB limit
-  },
-  fileFilter: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const mime = file.mimetype.toLowerCase();
-
-    if (!ALLOWED_EXTENSIONS.has(ext)) {
-      return cb(new Error(`Invalid file extension '${ext}'. Only PDF, DOCX, and TXT files are allowed.`));
-    }
-
-    if (!ALLOWED_MIME_TYPES.has(mime) && !mime.startsWith('text/')) {
-      return cb(new Error(`Invalid MIME type '${mime}'. Only PDF, DOCX, and text files are allowed.`));
-    }
-
-    cb(null, true);
-  },
+// Job description uploads: deleted from disk as soon as the response finishes
+const jdUpload = singleFileUpload({
+  allowedExtensions: ['.pdf', '.docx', '.txt'],
+  allowedMimeTypes: ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'],
+  allowText: true,
+  filePrefix: 'jd',
 });
 
 // Routes
-router.post('/extract-file', upload.single('file'), (req, res) => jobsController.extractFromFile(req, res));
+router.post('/extract-file', ...jdUpload, (req, res) => jobsController.extractFromFile(req, res));
 router.post('/save-jd', (req, res) => jobsController.saveJobDescription(req, res));
 router.post('/analyze-jd', (req, res) => jobsController.analyzeJD(req, res));
 router.post('/strategy', (req, res) => jobsController.getResumeStrategy(req, res));
