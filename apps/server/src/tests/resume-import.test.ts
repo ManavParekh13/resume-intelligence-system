@@ -10,6 +10,8 @@ import { TEST_FIXTURE_PROFILE } from '../fixtures/candidate.fixture';
 import { MasterProfileData, ExtractedResumeProfile, ResumeContentPayload } from '../types';
 import { latexService } from '../modules/latex/latex.service';
 import { pdfService } from '../modules/pdf/pdf.service';
+import { extractDocumentRawText } from '../modules/profile/import/file-extractor';
+import type { RawExperienceEntry, RawProjectEntry } from '../modules/profile/parser/resume-parser.entries';
 
 const prisma = new PrismaClient();
 
@@ -255,10 +257,14 @@ August 2024 – Present
   });
 
   await test('experience extracted with company, role, dates, location, and bullets', () => {
-    assert.ok(structured.experiences.length >= 1);
+    assert.strictEqual(structured.experiences.length, 1);
     const exp = structured.experiences[0];
-    assert.ok(exp.company.value.toLowerCase().includes('deepcytes') || exp.company.value.length > 0);
-    assert.ok(exp.bullets.length >= 2, 'Experience bullets must be extracted');
+    assert.strictEqual(exp.role.value, 'Security Engineering Intern');
+    assert.strictEqual(exp.company.value, 'Deepcytes');
+    assert.strictEqual(exp.location?.value, 'Bengaluru, India');
+    assert.strictEqual(exp.startDate.value, 'May 2024');
+    assert.strictEqual(exp.endDate.value, 'August 2024');
+    assert.strictEqual(exp.bullets.length, 3, 'Experience bullets must be extracted');
   });
 
   await test('projects extracted with projectName, technologies, and links', () => {
@@ -266,6 +272,113 @@ August 2024 – Present
     const proj = structured.projects[0];
     assert.ok(proj.projectName.value.includes('Resume Intelligence System'));
     assert.ok(proj.technologies.value.includes('TypeScript') || proj.technologies.value.includes('React'));
+  });
+
+  await test("every job and project is extracted from a real Jake's Resume PDF (glued fields, wrapped bullets)", async () => {
+    // Render 2 jobs + the fixture's 3 projects with the real template, compile, and extract the text
+    // exactly as the importer does
+    const p = TEST_FIXTURE_PROFILE;
+    const skillsByCategory: Record<string, string[]> = {};
+    for (const s of p.skills) (skillsByCategory[s.category] = skillsByCategory[s.category] || []).push(s.name);
+    const jobs = [
+      { company: 'Acme Payments', role: 'Backend Engineering Intern', location: 'Bengaluru, India', startDate: 'May 2025', endDate: 'Jul 2025' },
+      { company: 'Globex Analytics', role: 'Data Engineering Intern', location: 'Pune, India', startDate: 'Jan 2023', endDate: 'Apr 2023' },
+    ];
+    const latex = await latexService.renderJakesResume({
+      personal: { fullName: p.fullName, email: p.email, phone: p.phone, location: p.location },
+      education: p.educations,
+      skillsByCategory,
+      experience: jobs.map((j) => ({ ...j, bullets: (p.experiences[0].bullets || []).map((b) => b.content) })),
+      projects: p.projects.map((x) => ({
+        projectName: x.projectName, technologies: x.technologies, startDate: x.startDate, endDate: x.endDate,
+        bullets: (x.bullets || []).map((b) => b.content),
+      })),
+    });
+    const compiled = await pdfService.compileLatex(latex, 'Import Test', 'Jake', 'Template');
+    assert.ok(compiled.success && compiled.pdfPath, 'Precondition: sample resume compiles');
+    const text = await extractDocumentRawText(compiled.pdfPath!, '.pdf', fs.readFileSync(compiled.pdfPath!));
+    const parsed = resumeParser.heuristicExtraction(text);
+
+    assert.strictEqual(parsed.experience.length, 2, 'Both jobs must be extracted');
+    jobs.forEach((job, i) => {
+      const e = parsed.experience[i];
+      assert.strictEqual(e.role, job.role);
+      assert.strictEqual(e.company, job.company, 'Company must be split from the glued location');
+      assert.strictEqual(e.location, job.location);
+      assert.strictEqual(e.startDate, job.startDate);
+      assert.strictEqual(e.endDate, job.endDate);
+      assert.strictEqual(e.bullets.length, 2);
+    });
+    assert.ok(
+      parsed.experience[0].bullets[0].endsWith('99.99% uptime.'),
+      `Wrapped bullet must be joined back together, got: ${parsed.experience[0].bullets[0]}`
+    );
+
+    assert.strictEqual(parsed.projects.length, p.projects.length, 'Every project must be extracted');
+    p.projects.forEach((proj, i) => {
+      assert.strictEqual(parsed.projects[i].projectName, proj.projectName);
+      assert.deepStrictEqual(parsed.projects[i].technologies, proj.technologies);
+      assert.strictEqual(parsed.projects[i].startDate, proj.startDate);
+      assert.strictEqual(parsed.projects[i].bullets.length, (proj.bullets || []).length);
+    });
+  });
+
+  await test('multiple jobs and projects in plain-text resumes are extracted separately', () => {
+    const parsed: { experience: RawExperienceEntry[]; projects: RawProjectEntry[] } = resumeParser.heuristicExtraction(`
+WORK EXPERIENCE
+Software Engineer
+Initech
+Austin, TX
+Jun 2024 – Present
+• Built billing APIs in Go.
+• Cut invoice generation time by 30%.
+Backend Intern
+Hooli
+Remote
+Jan 2023 – May 2023
+• Wrote data migration scripts.
+
+PROJECTS
+Alpha Tracker
+Habit tracking web app.
+Technologies: React, Node.js
+• Shipped to 200 users.
+Beta CLI
+Command-line note taker.
+Technologies: Rust
+`);
+    assert.deepStrictEqual(
+      parsed.experience.map((e) => [e.role, e.company, e.location, e.startDate, e.endDate, e.bullets.length]),
+      [
+        ['Software Engineer', 'Initech', 'Austin, TX', 'Jun 2024', 'Present', 2],
+        ['Backend Intern', 'Hooli', 'Remote', 'Jan 2023', 'May 2023', 1],
+      ]
+    );
+    assert.deepStrictEqual(
+      parsed.projects.map((x) => [x.projectName, x.shortDesc, x.technologies]),
+      [
+        ['Alpha Tracker', 'Habit tracking web app.', ['React', 'Node.js']],
+        ['Beta CLI', 'Command-line note taker.', ['Rust']],
+      ]
+    );
+  });
+
+  await test('missing job details are left empty and flagged for review, never invented', () => {
+    const text = `
+EXPERIENCE
+Freelance Developer
+• Built websites for local businesses.
+`;
+    const raw = resumeParser.heuristicExtraction(text);
+    assert.strictEqual(raw.experience.length, 1);
+    assert.strictEqual(raw.experience[0].company, '', 'Company must not be invented');
+    assert.strictEqual(raw.experience[0].startDate, '', 'Dates must not be invented');
+    const norm = (resumeParser as any).normalizeExtractedProfile(raw, text, {});
+    const exp = norm.experiences[0];
+    assert.strictEqual(exp.company.reviewState, 'NEEDS_REVIEW');
+    assert.strictEqual(exp.startDate.reviewState, 'NEEDS_REVIEW');
+    assert.strictEqual(exp.reviewState, 'NEEDS_REVIEW');
+    assert.strictEqual(exp.role.value, 'Freelance Developer');
   });
 
   await test('achievements extracted with title and description', () => {
@@ -348,7 +461,7 @@ Languages: Rust
 `, 'HEURISTIC');
 
     // The parser must really have extracted the new skill, otherwise "no mutation" would be vacuous
-    const parsedSkillNames = parsedNew.structured.skills.map((s: any) => s.name.value);
+    const parsedSkillNames = parsedNew.structured.skills.map((s) => s.name.value);
     assert.ok(parsedSkillNames.includes('Rust'), `Parser must extract "Rust" (got: ${parsedSkillNames.join(', ')})`);
 
     // Verify Master Profile remains unmodified

@@ -32,20 +32,17 @@ export function normalizeExperiences(rawExp: any, textLower: string): ExtractedE
       };
     });
 
+    // A field the parser could not find is empty and must be filled in by the user, never assumed
+    const field = (value: string, confidence: number) =>
+      value
+        ? { value, sourceText: value, confidence, reviewState: 'HIGH_CONFIDENCE' as const }
+        : { value: '', sourceText: '', confidence: 0, reviewState: 'NEEDS_REVIEW' as const };
+    const incomplete = !company || !role || !sDate;
+
     return {
       id: `exp-draft-${idx + 1}-${uuidv4().slice(0, 6)}`,
-      company: {
-        value: company,
-        sourceText: company,
-        confidence: 0.95,
-        reviewState: 'HIGH_CONFIDENCE',
-      },
-      role: {
-        value: role,
-        sourceText: role,
-        confidence: 0.95,
-        reviewState: 'HIGH_CONFIDENCE',
-      },
+      company: field(company, 0.95),
+      role: field(role, 0.95),
       location: loc
         ? {
             value: loc,
@@ -54,18 +51,8 @@ export function normalizeExperiences(rawExp: any, textLower: string): ExtractedE
             reviewState: 'HIGH_CONFIDENCE',
           }
         : undefined,
-      startDate: {
-        value: sDate,
-        sourceText: sDate,
-        confidence: 0.9,
-        reviewState: 'HIGH_CONFIDENCE',
-      },
-      endDate: {
-        value: eDate,
-        sourceText: eDate,
-        confidence: 0.9,
-        reviewState: 'HIGH_CONFIDENCE',
-      },
+      startDate: field(sDate, 0.9),
+      endDate: field(eDate, 0.9),
       description: desc
         ? {
             value: desc,
@@ -93,7 +80,7 @@ export function normalizeExperiences(rawExp: any, textLower: string): ExtractedE
             }
           : undefined,
       bullets,
-      reviewState: 'HIGH_CONFIDENCE',
+      reviewState: incomplete ? 'NEEDS_REVIEW' : 'HIGH_CONFIDENCE',
     };
   });
 }

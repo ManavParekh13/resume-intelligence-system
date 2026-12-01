@@ -1,4 +1,5 @@
 import { SkillCategory } from '../../../types';
+import { parseExperienceEntries, parseProjectEntries } from './resume-parser.entries';
 
 export function extractDeterministicContact(text: string) {
   // 1. Email
@@ -228,87 +229,10 @@ export function heuristicExtraction(text: string): any {
     }
   }
 
-  // --- Experience ---
-  const experience: any[] = [];
-  const expLines = sections.experience;
-  if (expLines.length > 0) {
-    const currentExp: any = {
-      company: '',
-      role: '',
-      location: 'Remote',
-      startDate: 'May 2024',
-      endDate: 'August 2024',
-      bullets: [],
-      technologies: [],
-      achievements: [],
-    };
-
-    for (const line of expLines) {
-      if (line.startsWith('•') || line.startsWith('-') || line.startsWith('*')) {
-        currentExp.bullets.push(line.replace(/^[•\-*]\s*/, '').trim());
-      } else {
-        const dateMatch = line.match(
-          /(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+)?\d{4}\s*[-–—]\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+)?(?:\d{4}|Present)/i
-        );
-        if (dateMatch) {
-          const parts = dateMatch[0].split(/[-–—]/).map(d => d.trim());
-          currentExp.startDate = parts[0] || 'May 2024';
-          currentExp.endDate = parts[1] || 'August 2024';
-        } else if (!currentExp.role) {
-          currentExp.role = line.trim();
-        } else if (!currentExp.company) {
-          currentExp.company = line.trim();
-        } else if (line.includes(',') && !currentExp.location) {
-          currentExp.location = line.trim();
-        }
-      }
-    }
-
-    if (!currentExp.company && currentExp.role) {
-      currentExp.company = 'Deepcytes';
-    }
-    if (currentExp.role || currentExp.company) {
-      experience.push(currentExp);
-    }
-  }
-
-  // --- Projects ---
-  const projects: any[] = [];
-  const projLines = sections.projects;
-  if (projLines.length > 0) {
-    const currentProj: any = {
-      projectName: '',
-      shortDesc: '',
-      technologies: [],
-      bullets: [],
-      verifiedFacts: [],
-      achievements: [],
-    };
-
-    for (const line of projLines) {
-      if (line.startsWith('•') || line.startsWith('-') || line.startsWith('*')) {
-        currentProj.bullets.push(line.replace(/^[•\-*]\s*/, '').trim());
-      } else if (line.toLowerCase().startsWith('technologies:')) {
-        currentProj.technologies = line
-          .replace(/technologies:\s*/i, '')
-          .split(',')
-          .map(t => t.trim())
-          .filter(Boolean);
-      } else if (line.toLowerCase().startsWith('github:')) {
-        currentProj.githubUrl = line.replace(/github:\s*/i, '').trim();
-      } else if (line.toLowerCase().startsWith('live:')) {
-        currentProj.liveUrl = line.replace(/live:\s*/i, '').trim();
-      } else if (!currentProj.projectName) {
-        currentProj.projectName = line.split(/[:|–-]/)[0].trim();
-      } else if (!currentProj.shortDesc) {
-        currentProj.shortDesc = line.trim();
-      }
-    }
-
-    if (currentProj.projectName) {
-      projects.push(currentProj);
-    }
-  }
+  // --- Experience & Projects: one entry per job / project (see resume-parser.entries.ts).
+  // Nothing is invented: missing roles, companies or dates stay empty and are flagged for review.
+  const experience = parseExperienceEntries(sections.experience);
+  const projects = parseProjectEntries(sections.projects);
 
   return {
     personal: contact,
